@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ORBITA — Cosmic Gravity Sandbox</title>
+  <style>
+    :root {
+      --bg: #04060e;
+      --panel: rgba(12, 17, 32, 0.72);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #eef2ff;
+      --muted: #8b98b8;
+      --accent: #38bdf8;
+      --danger: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 50%, #0b1024 0%, var(--bg) 75%);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Overlay HUD container lets clicks pass through to canvas except on buttons */
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+      z-index: 10;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+    }
+
+    .brand h1 {
+      font-size: 1rem;
+      letter-spacing: 0.18em;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand h1 span.dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .brand p {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .stats {
+      margin-top: 6px;
+      font-size: 0.72rem;
+      color: #cbd5e1;
+      display: flex;
+      gap: 12px;
+    }
+
+    .controls-top {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn:hover {
+      background: rgba(30, 41, 72, 0.85);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+
+    .btn.supernova {
+      border-color: rgba(251, 113, 133, 0.45);
+      color: #fecdd3;
+    }
+
+    .btn.supernova:hover {
+      background: rgba(225, 29, 72, 0.3);
+      box-shadow: 0 0 16px rgba(251, 113, 133, 0.35);
+    }
+
+    .bottom-dock-wrap {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .bottom-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .type-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      border-radius: 11px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .type-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .type-btn.active {
+      color: #ffffff;
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.5);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .swatch.comet { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
+    .swatch.planet { background: #34d399; box-shadow: 0 0 8px #34d399; }
+    .swatch.giant { background: #fb923c; box-shadow: 0 0 8px #fb923c; }
+    .swatch.star { background: #fde047; box-shadow: 0 0 10px #fde047; }
+    .swatch.blackhole {
+      background: #000000;
+      border: 1.5px solid #c084fc;
+      box-shadow: 0 0 10px #a855f7;
+    }
+
+    @media (max-width: 640px) {
+      .hud { padding: 10px; }
+      .brand p { display: none; }
+      .btn { padding: 7px 10px; font-size: 0.72rem; }
+      .type-btn { padding: 7px 9px; font-size: 0.74rem; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="space"></canvas>
+
+  <div class="hud">
+    <div class="top-bar">
+      <div class="brand">
+        <h1><span class="dot"></span>ORBITA</h1>
+        <p>Click & drag anywhere to launch • Watch orbits bend in real time</p>
+        <div class="stats">
+          <span id="bodyCount">Bodies: 0</span>
+          <span id="statusText">Running</span>
+        </div>
+      </div>
+
+      <div class="controls-top">
+        <button class="btn" id="presetSolar">Solar System</button>
+        <button class="btn" id="presetBinary">Binary Stars</button>
+        <button class="btn" id="presetGalaxy">Galaxy</button>
+        <button class="btn supernova" id="btnSupernova">Supernova</button>
+        <button class="btn" id="btnPause">Pause</button>
+        <button class="btn" id="btnSound">Sound: On</button>
+        <button class="btn" id="btnClear">Clear</button>
+      </div>
+    </div>
+
+    <div class="bottom-dock-wrap">
+      <div class="bottom-dock" id="typeDock">
+        <button class="type-btn" data-type="comet">
+          <span class="swatch comet"></span>Comet
+        </button>
+        <button class="type-btn active" data-type="planet">
+          <span class="swatch planet"></span>Planet
+        </button>
+        <button class="type-btn" data-type="giant">
+          <span class="swatch giant"></span>Gas Giant
+        </button>
+        <button class="type-btn" data-type="star">
+          <span class="swatch star"></span>Star
+        </button>
+        <button class="type-btn" data-type="blackhole">
+          <span class="swatch blackhole"></span>Black Hole
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("space");
+      const ctx = canvas.getContext("2d");
+
+      const bodyCountEl = document.getElementById("bodyCount");
+      const statusTextEl = document.getElementById("statusText");
+      const btnPause = document.getElementById("btnPause");
+      const btnSound = document.getElementById("btnSound");
+
+      // Physics & performance limits
+      const G = 0.55;
+      const SOFTENING = 140;
+      const MAX_BODIES = 120;
+      const MAX_SPARKS = 450;
+      const LAUNCH_SCALE = 0.045;
+      const BLACKHOLE_THRESHOLD = 2200;
+
+      const BODY_CONFIG = {
+        comet:     { mass: 4,    radius: 3.5, palette: ["#38bdf8", "#67e8f9", "#a5f3fc"], trailLen: 38 },
+        planet:    { mass: 22,   radius: 7,   palette: ["#34d399", "#60a5fa", "#a78bfa", "#f472b6", "#fbbf24"], trailLen: 46 },
+        giant:     { mass: 95,   radius: 12,  palette: ["#fb923c", "#f97316", "#f59e0b", "#ec4899"], trailLen: 50 },
+        star:      { mass: 950,  radius: 21,  palette: ["#fef08a", "#fde047", "#fdba74", "#bae6fd"], trailLen: 30 },
+        blackhole: { mass: 2600, radius: 18,  palette: ["#c084fc"], trailLen: 22 }
+      };
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      let bodies = [];
+      let sparks = [];
+      let shockwaves = [];
+      let bgStars = [];
+
+      let selectedType = "planet";
+      let paused = false;
+      let soundEnabled = true;
+      let shakeIntensity = 0;
+
+      // Drag-to-launch state
+      let dragging = false;
+      let dragStart = { x: 0, y: 0 };
+      let dragCurrent = { x: 0, y: 0 };
+      let previewColor = "#34d399";
+
+      // --- Synthesized Web Audio Engine (zero external files) ---
+      const AudioFX = (() => {
+        let actx = null;
+
+        function ensureContext() {
+          if (!soundEnabled) return null;
+          if (!actx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            actx = new Ctx();
+          }
+          if (actx.state === "suspended") {
+            actx.resume().catch(() => {});
+          }
+          return actx;
+        }
+
+        function playLaunch(type) {
+          const c = ensureContext();
+          if (!c) return;
+          try {
+            const now = c.currentTime;
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            const baseFreq = type === "blackhole" ? 110 : type === "star" ? 180 : type === "giant" ? 240 : type === "planet" ? 340 : 480;
+
+            osc.type = type === "blackhole" ? "sawtooth" : "sine";
+            osc.frequency.setValueAtTime(baseFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.14);
+
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+
+            osc.connect(gain);
+            gain.connect(c.destination);
+            osc.start(now);
+            osc.stop(now + 0.19);
+          } catch (_) {}
+        }
+
+        function playCollision(mass) {
+          const c = ensureContext();
+          if (!c) return;
+          try {
+            const now = c.currentTime;
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            const freq = Math.max(70, Math.min(420, 360 - Math.log10(mass + 1) * 75));
+
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + 0.25);
+
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+
+            osc.connect(gain);
+            gain.connect(c.destination);
+            osc.start(now);
+            osc.stop(now + 0.27);
+          } catch (_) {}
+        }
+
+        function playSupernova() {
+          const c = ensureContext();
+          if (!c) return;
+          try {
+            const now = c.currentTime;
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.exponentialRampToValueAtTime(34, now + 0.7);
+
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+
+            osc.connect(gain);
+            gain.connect(c.destination);
+            osc.start(now);
+            osc.stop(now + 0.76);
+          } catch (_) {}
+        }
+
+        return { playLaunch, playCollision, playSupernova };
+      })();
+
+      // --- Helper functions ---
+      function pickRandom(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function computeRadius(mass, type) {
+        if (type === "blackhole") return Math.min(28, 15 + Math.pow(mass, 0.14));
+        if (type === "star") return Math.min(32, 14 + Math.pow(mass, 0.22));
+        return Math.min(20, 2.4 + Math.pow(mass, 0.34));
+      }
+
+      function initBgStars() {
+        bgStars = [];
+        const count = Math.floor((width * height) / 6500);
+        for (let i = 0; i < count; i++) {
+          bgStars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            size: Math.random() * 1.6 + 0.3,
+            baseAlpha: Math.random() * 0.65 + 0.15,
+            speed: Math.random() * 0.002 + 0.0006,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        initBgStars();
+      }
+
+      function createBody({ x, y, vx = 0, vy = 0, type = "planet", mass, color }) {
+        const cfg = BODY_CONFIG[type] || BODY_CONFIG.planet;
+        const m = mass ?? cfg.mass;
+        return {
+          x,
+          y,
+          vx,
+          vy,
+          mass: m,
+          type,
+          color: color || pickRandom(cfg.palette),
+          radius: computeRadius(m, type),
+          trail: [],
+          maxTrail: cfg.trailLen
+        };
+      }
+
+      function spawnSparks(x, y, color, count = 18, speedScale = 1) {
+        for (let i = 0; i < count; i++) {
+          if (sparks.length >= MAX_SPARKS) sparks.shift();
+          const angle = Math.random() * Math.PI * 2;
+          const speed = (Math.random() * 3.5 + 0.7) * speedScale;
+          sparks.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1,
+            decay: Math.random() * 0.02 + 0.014,
+            size: Math.random() * 2.4 + 0.8,
+            color
+          });
+        }
+      }
+
+      function spawnShockwave(x, y, color, maxRadius = 110) {
+        shockwaves.push({
+          x,
+          y,
+          radius: 6,
+          maxRadius,
+          alpha: 0.85,
+          color
+        });
+      }
+
+      // --- Presets ---
+      function loadSolarSystem() {
+        bodies = [];
+        sparks = [];
+        shockwaves = [];
+        const cx = width / 2;
+        const cy = height / 2;
+        const sunMass = 1200;
+
+        bodies.push(createBody({ x: cx, y: cy, type: "star", mass: sunMass, color: "#fde047" }));
+
+        const minDim = Math.min(width, height);
+        const orbits = [
+          { dist: minDim * 0.13, type: "comet",  color: "#67e8f9" },
+          { dist: minDim * 0.21, type: "planet", color: "#34d399" },
+          { dist: minDim * 0.29, type: "planet", color: "#60a5fa" },
+          { dist: minDim * 0.37, type: "giant",  color: "#fb923c" },
+          { dist: minDim * 0.45, type: "planet", color: "#a78bfa" }
+        ];
+
+        orbits.forEach((o, idx) => {
+          const angle = (idx * 1.35) + 0.4;
+          const r = Math.max(55, o.dist);
+          const speed = Math.sqrt((G * sunMass * r * r) / Math.pow(r * r + SOFTENING, 1.5));
+          bodies.push(createBody({
+            x: cx + Math.cos(angle) * r,
+            y: cy + Math.sin(angle) * r,
+            vx: -Math.sin(angle) * speed,
+            vy: Math.cos(angle) * speed,
+            type: o.type,
+            color: o.color
+          }));
+        });
+      }
+
+      function loadBinaryStars() {
+        bodies = [];
+        sparks = [];
+        shockwaves = [];
+        const cx = width / 2;
+        const cy = height / 2;
+        const starMass = 950;
+        const r = Math.min(width, height) * 0.11;
+
+        const vStar = Math.sqrt((2 * G * starMass * r * r) / Math.pow(4 * r * r + SOFTENING, 1.5));
+        bodies.push(createBody({ x: cx - r, y: cy, vx: 0, vy: -vStar, type: "star", mass: starMass, color: "#fde047" }));
+        bodies.push(createBody({ x: cx + r, y: cy, vx: 0, vy: vStar,  type: "star", mass: starMass, color: "#93c5fd" }));
+
+        const totalMass = starMass * 2;
+        const ringCount = 18;
+        for (let i = 0; i < ringCount; i++) {
+          const angle = (i / ringCount) * Math.PI * 2;
+          const dist = Math.min(width, height) * (0.32 + (i % 3) * 0.055);
+          const speed = Math.sqrt((G * totalMass * dist * dist) / Math.pow(dist * dist + SOFTENING, 1.5));
+          bodies.push(createBody({
+            x: cx + Math.cos(angle) * dist,
+            y: cy + Math.sin(angle) * dist,
+            vx: -Math.sin(angle) * speed,
+            vy: Math.cos(angle) * speed,
+            type: i % 4 === 0 ? "planet" : "comet"
+          }));
+        }
+      }
+
+      function loadGalaxy() {
+        bodies = [];
+        sparks = [];
+        shockwaves = [];
+        const cx = width / 2;
+        const cy = height / 2;
+        const bhMass = 2600;
+
+        bodies.push(createBody({ x: cx, y: cy, type: "blackhole", mass: bhMass }));
+
+        const count = 46;
+        const maxR = Math.min(width, height) * 0.44;
+        for (let i = 0; i < count; i++) {
+          const arm = i % 2;
+          const progress = (i + 3) / (count + 3);
+          const dist = 58 + progress * (maxR - 58);
+          const angle = progress * Math.PI * 3.2 + arm * Math.PI + (Math.random() - 0.5) * 0.28;
+          const speed = Math.sqrt((G * bhMass * dist * dist) / Math.pow(dist * dist + SOFTENING, 1.5));
+
+          bodies.push(createBody({
+            x: cx + Math.cos(angle) * dist,
+            y: cy + Math.sin(angle) * dist,
+            vx: -Math.sin(angle) * speed,
+            vy: Math.cos(angle) * speed,
+            type: i % 5 === 0 ? "planet" : "comet"
+          }));
+        }
+      }
+
+      function triggerSupernova() {
+        if (bodies.length === 0) return;
+
+        // Blast outward from the heaviest body (or screen center)
+        let origin = bodies.reduce((best, b) => (b.mass > best.mass ? b : best), bodies[0]);
+        const ox = origin.x;
+        const oy = origin.y;
+
+        AudioFX.playSupernova();
+        shakeIntensity = 18;
+        spawnShockwave(ox, oy, "#fb7185", Math.max(width, height) * 0.65);
+        spawnShockwave(ox, oy, "#fde047", Math.max(width, height) * 0.4);
+        spawnSparks(ox, oy, "#fde047", 55, 2.8);
+        spawnSparks(ox, oy, "#fb7185", 45, 2.2);
+
+        bodies.forEach((b) => {
+          if (b === origin && bodies.length > 1) return;
+          const dx = b.x - ox;
+          const dy = b.y - oy;
+          const dist = Math.hypot(dx, dy) || 1;
+          const impulse = Math.max(4, Math.min(18, 950 / (dist + 40)));
+          b.vx += (dx / dist) * impulse;
+          b.vy += (dy / dist) * impulse;
+        });
+
+        // Shatter the central star/blackhole into bright fragments
+        if (origin.mass > 100) {
+          bodies = bodies.filter((b) => b !== origin);
+          for (let i = 0; i < 12; i++) {
+            if (bodies.length >= MAX_BODIES) break;
+            const a = (i / 12) * Math.PI * 2 + Math.random() * 0.2;
+            const spd = 2.8 + Math.random() * 3.8;
+            bodies.push(createBody({
+              x: ox + Math.cos(a) * 14,
+              y: oy + Math.sin(a) * 14,
+              vx: Math.cos(a) * spd,
+              vy: Math.sin(a) * spd,
+              type: i % 3 === 0 ? "planet" : "comet",
+              color: i % 2 === 0 ? "#fde047" : "#fb7185"
+            }));
+          }
+        }
+      }
+
+      // --- Physics Step ---
+      function updatePhysics(dt) {
+        const n = bodies.length;
+
+        // Pairwise gravity
+        for (let i = 0; i < n; i++) {
+          const a = bodies[i];
+          for (let j = i + 1; j < n; j++) {
+            const b = bodies[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const distSq = dx * dx + dy * dy + SOFTENING;
+            const dist = Math.sqrt(distSq);
+            const force = (G * a.mass * b.mass) / distSq;
+            const fx = (force * dx) / dist;
+            const fy = (force * dy) / dist;
+
+            a.vx += (fx / a.mass) * dt;
+            a.vy += (fy / a.mass) * dt;
+            b.vx -= (fx / b.mass) * dt;
+            b.vy -= (fy / b.mass) * dt;
+          }
+        }
+
+        // Integrate positions & record trails
+        for (let i = 0; i < n; i++) {
+          const b = bodies[i];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+
+          b.trail.push({ x: b.x, y: b.y });
+          if (b.trail.length > b.maxTrail) b.trail.shift();
+        }
+
+        // Collisions & mergers
+        const removed = new Set();
+        for (let i = 0; i < n; i++) {
+          if (removed.has(i)) continue;
+          for (let j = i + 1; j < n; j++) {
+            if (removed.has(j)) continue;
+            const a = bodies[i];
+            const b = bodies[j];
+            const dist = Math.hypot(b.x - a.x, b.y - a.y);
+
+            if (dist < (a.radius + b.radius) * 0.85) {
+              const keepA = a.mass >= b.mass;
+              const survivor = keepA ? a : b;
+              const absorbed = keepA ? b : a;
+              const removedIdx = keepA ? j : i;
+
+              const totalMass = survivor.mass + absorbed.mass;
+              survivor.vx = (survivor.vx * survivor.mass + absorbed.vx * absorbed.mass) / totalMass;
+              survivor.vy = (survivor.vy * survivor.mass + absorbed.vy * absorbed.mass) / totalMass;
+              survivor.mass = Math.min(8000, survivor.mass + absorbed.mass * 0.85);
+
+              // Collapse into a black hole if mass crosses critical threshold
+              if (survivor.type !== "blackhole" && survivor.mass >= BLACKHOLE_THRESHOLD) {
+                survivor.type = "blackhole";
+                survivor.color = "#c084fc";
+                spawnShockwave(survivor.x, survivor.y, "#c084fc", 170);
+                shakeIntensity = Math.max(shakeIntensity, 10);
+              }
+
+              survivor.radius = computeRadius(survivor.mass, survivor.type);
+
+              spawnSparks(absorbed.x, absorbed.y, absorbed.color, 16, 1.2);
+              spawnShockwave(absorbed.x, absorbed.y, absorbed.color, Math.min(120, 32 + absorbed.radius * 3));
+              AudioFX.playCollision(absorbed.mass);
+              shakeIntensity = Math.min(14, shakeIntensity + Math.min(5, absorbed.radius * 0.25));
+
+              removed.add(removedIdx);
+              if (!keepA) break;
+            }
+          }
+        }
+
+        // Clean up merged or far-away bodies
+        if (removed.size > 0 || bodies.length > 0) {
+          const margin = 2200;
+          bodies = bodies.filter((b, idx) => {
+            if (removed.has(idx)) return false;
+            return b.x > -margin && b.x < width + margin && b.y > -margin && b.y < height + margin;
+          });
+        }
+      }
+
+      function updateEffects() {
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const s = sparks[i];
+          s.x += s.vx;
+          s.y += s.vy;
+          s.vx *= 0.985;
+          s.vy *= 0.985;
+          s.life -= s.decay;
+          if (s.life <= 0) sparks.splice(i, 1);
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const w = shockwaves[i];
+          w.radius += (w.maxRadius - w.radius) * 0.1 + 1.5;
+          w.alpha -= 0.025;
+          if (w.alpha <= 0) shockwaves.splice(i, 1);
+        }
+
+        if (shakeIntensity > 0.1) {
+          shakeIntensity *= 0.88;
+        } else {
+          shakeIntensity = 0;
+        }
+      }
+
+      // --- Real-Time Trajectory Preview ---
+      function drawTrajectoryPreview() {
+        if (!dragging) return;
+
+        const vx = (dragCurrent.x - dragStart.x) * LAUNCH_SCALE;
+        const vy = (dragCurrent.y - dragStart.y) * LAUNCH_SCALE;
+        const cfg = BODY_CONFIG[selectedType];
+
+        // Predict 70 steps ahead against current gravitational field
+        let px = dragStart.x;
+        let py = dragStart.y;
+        let pvx = vx;
+        let pvy = vy;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+
+        for (let step = 0; step < 70; step++) {
+          for (let i = 0; i < bodies.length; i++) {
+            const b = bodies[i];
+            const dx = b.x - px;
+            const dy = b.y - py;
+            const distSq = dx * dx + dy * dy + SOFTENING;
+            const dist = Math.sqrt(distSq);
+            const acc = (G * b.mass) / distSq;
+            pvx += (acc * dx) / dist;
+            pvy += (acc * dy) / dist;
+          }
+          px += pvx;
+          py += pvy;
+          ctx.lineTo(px, py);
+        }
+
+        ctx.setLineDash([5, 6]);
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.55)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Velocity vector line
+        ctx.beginPath();
+        ctx.moveTo(dragStart.x, dragStart.y);
+        ctx.lineTo(dragCurrent.x, dragCurrent.y);
+        ctx.strokeStyle = previewColor;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Ghost body at launch point
+        ctx.beginPath();
+        ctx.arc(dragStart.x, dragStart.y, cfg.radius, 0, Math.PI * 2);
+        ctx.fillStyle = selectedType === "blackhole" ? "#000000" : previewColor;
+        ctx.globalAlpha = 0.8;
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // --- Rendering ---
+      function draw(time) {
+        ctx.clearRect(0, 0, width, height);
+
+        // Background twinkling starfield
+        for (let i = 0; i < bgStars.length; i++) {
+          const st = bgStars[i];
+          const twinkle = st.baseAlpha + Math.sin(time * st.speed + st.phase) * 0.2;
+          ctx.fillStyle = `rgba(226, 232, 240, ${Math.max(0.05, twinkle)})`;
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, st.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        if (shakeIntensity > 0) {
+          const sx = (Math.random() - 0.5) * shakeIntensity;
+          const sy = (Math.random() - 0.5) * shakeIntensity;
+          ctx.translate(sx, sy);
+        }
+
+        // Shockwaves
+        for (let i = 0; i < shockwaves.length; i++) {
+          const w = shockwaves[i];
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
+          ctx.strokeStyle = w.color;
+          ctx.globalAlpha = Math.max(0, w.alpha);
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Trails
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+          const len = b.trail.length;
+          if (len < 2) continue;
+
+          for (let t = 1; t < len; t++) {
+            const p0 = b.trail[t - 1];
+            const p1 = b.trail[t];
+            const ratio = t / len;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.strokeStyle = b.color;
+            ctx.globalAlpha = ratio * 0.42;
+            ctx.lineWidth = Math.max(1, b.radius * 0.36 * ratio);
+            ctx.stroke();
+          }
+        }
+        ctx.globalAlpha = 1;
+
+        // Bodies
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+
+          if (b.type === "blackhole") {
+            // Accretion glow
+            const glow = ctx.createRadialGradient(b.x, b.y, b.radius * 0.8, b.x, b.y, b.radius * 2.8);
+            glow.addColorStop(0, "rgba(192, 132, 252, 0.85)");
+            glow.addColorStop(0.4, "rgba(139, 92, 246, 0.28)");
+            glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.radius * 2.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Pitch-black event horizon
+            ctx.fillStyle = "#020205";
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "rgba(233, 213, 255, 0.9)";
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          } else if (b.type === "star") {
+            const corona = ctx.createRadialGradient(b.x, b.y, b.radius * 0.2, b.x, b.y, b.radius * 2.9);
+            corona.addColorStop(0, "#ffffff");
+            corona.addColorStop(0.28, b.color);
+            corona.addColorStop(0.65, "rgba(251, 191, 36, 0.2)");
+            corona.addColorStop(1, "rgba(0, 0, 0, 0)");
+            ctx.fillStyle = corona;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.radius * 2.9, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // Subtle halo
+            const halo = ctx.createRadialGradient(b.x, b.y, b.radius * 0.3, b.x, b.y, b.radius * 2.1);
+            halo.addColorStop(0, b.color);
+            halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+            ctx.fillStyle = halo;
+            ctx.globalAlpha = 0.35;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.radius * 2.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+
+            // Core sphere
+            ctx.fillStyle = b.color;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Specular highlight
+            ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+            ctx.beginPath();
+            ctx.arc(b.x - b.radius * 0.28, b.y - b.radius * 0.28, b.radius * 0.32, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Sparks
+        for (let i = 0; i < sparks.length; i++) {
+          const s = sparks[i];
+          ctx.fillStyle = s.color;
+          ctx.globalAlpha = Math.max(0, s.life);
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        drawTrajectoryPreview();
+        ctx.restore();
+
+        bodyCountEl.textContent = `Bodies: ${bodies.length}`;
+      }
+
+      // --- Main Loop ---
+      let lastTime = performance.now();
+      function loop(now) {
+        const rawDt = (now - lastTime) / 16.666;
+        lastTime = now;
+        const dt = Math.min(rawDt, 2.2); // Prevent jump after switching tabs
+
+        if (!paused) {
+          updatePhysics(dt);
+        }
+        updateEffects();
+        draw(now);
+
+        requestAnimationFrame(loop);
+      }
+
+      // --- Input Handling ---
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        dragging = true;
+        dragStart = getPointerPos(e);
+        dragCurrent = { ...dragStart };
+        previewColor = pickRandom(BODY_CONFIG[selectedType].palette);
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        dragCurrent = getPointerPos(e);
+      });
+
+      function finishDrag() {
+        if (!dragging) return;
+        dragging = false;
+
+        if (bodies.length >= MAX_BODIES) {
+          // Remove oldest lightest body to keep FPS smooth
+          const idx = bodies.findIndex((b) => b.type === "comet" || b.type === "planet");
+          bodies.splice(idx >= 0 ? idx : 0, 1);
+        }
+
+        const vx = (dragCurrent.x - dragStart.x) * LAUNCH_SCALE;
+        const vy = (dragCurrent.y - dragStart.y) * LAUNCH_SCALE;
+
+        bodies.push(createBody({
+          x: dragStart.x,
+          y: dragStart.y,
+          vx,
+          vy,
+          type: selectedType,
+          color: previewColor
+        }));
+
+        AudioFX.playLaunch(selectedType);
+      }
+
+      canvas.addEventListener("pointerup", finishDrag);
+      canvas.addEventListener("pointercancel", () => { dragging = false; });
+
+      // Dock selection
+      document.querySelectorAll(".type-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".type-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          selectedType = btn.dataset.type;
+        });
+      });
+
+      // Top buttons
+      document.getElementById("presetSolar").addEventListener("click", loadSolarSystem);
+      document.getElementById("presetBinary").addEventListener("click", loadBinaryStars);
+      document.getElementById("presetGalaxy").addEventListener("click", loadGalaxy);
+      document.getElementById("btnSupernova").addEventListener("click", triggerSupernova);
+
+      btnPause.addEventListener("click", () => {
+        paused = !paused;
+        btnPause.textContent = paused ? "Resume" : "Pause";
+        statusTextEl.textContent = paused ? "Paused" : "Running";
+      });
+
+      btnSound.addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        btnSound.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
+      });
+
+      document.getElementById("btnClear").addEventListener("click", () => {
+        bodies = [];
+        sparks = [];
+        shockwaves = [];
+      });
+
+      // Keyboard shortcuts (Space = Pause, 1-5 = Mass type, S = Supernova, C = Clear)
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          btnPause.click();
+        } else if (e.key === "s" || e.key === "S") {
+          triggerSupernova();
+        } else if (e.key === "c" || e.key === "C") {
+          document.getElementById("btnClear").click();
+        } else if (["1", "2", "3", "4", "5"].includes(e.key)) {
+          const types = ["comet", "planet", "giant", "star", "blackhole"];
+          const target = types[Number(e.key) - 1];
+          const btn = document.querySelector(`.type-btn[data-type="${target}"]`);
+          if (btn) btn.click();
+        }
+      });
+
+      window.addEventListener("resize", resize);
+
+      // Start immediately with the Galaxy preset
+      resize();
+      loadGalaxy();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
