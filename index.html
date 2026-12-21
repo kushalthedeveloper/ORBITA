@@ -3,1039 +3,2604 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ORBITA — Cosmic Gravity Sandbox</title>
+  <title>ORBITA 3D — Cosmic Physics Lab</title>
+  <!-- Tailwind CSS for crisp responsive layout -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 for real-time 3D rendering -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
   <style>
     :root {
-      --bg: #04060e;
-      --panel: rgba(12, 17, 32, 0.72);
-      --border: rgba(255, 255, 255, 0.12);
-      --text: #eef2ff;
-      --muted: #8b98b8;
-      --accent: #38bdf8;
-      --danger: #fb7185;
+      --glass-bg: rgba(8, 13, 28, 0.78);
+      --glass-border: rgba(148, 163, 184, 0.18);
+      --accent-cyan: #38bdf8;
+      --accent-violet: #a78bfa;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
     }
 
     * {
       box-sizing: border-box;
-      margin: 0;
-      padding: 0;
       -webkit-tap-highlight-color: transparent;
-      user-select: none;
     }
 
     html, body {
+      margin: 0;
+      padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 50%, #0b1024 0%, var(--bg) 75%);
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: var(--text);
+      background-color: #02040a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f1f5f9;
+      user-select: none;
     }
 
-    canvas {
-      display: block;
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
       width: 100vw;
       height: 100vh;
-      cursor: crosshair;
+      z-index: 1;
       touch-action: none;
     }
 
-    /* Overlay HUD container lets clicks pass through to canvas except on buttons */
-    .hud {
+    #labels-layer {
       position: fixed;
       inset: 0;
       pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 16px;
-      z-index: 10;
+      z-index: 5;
+      overflow: hidden;
     }
 
-    .top-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .brand {
-      pointer-events: auto;
-      background: var(--panel);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 14px;
-    }
-
-    .brand h1 {
-      font-size: 1rem;
-      letter-spacing: 0.18em;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .brand h1 span.dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 10px var(--accent);
-    }
-
-    .brand p {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-top: 3px;
-    }
-
-    .stats {
-      margin-top: 6px;
-      font-size: 0.72rem;
-      color: #cbd5e1;
-      display: flex;
-      gap: 12px;
-    }
-
-    .controls-top {
-      pointer-events: auto;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: flex-end;
-    }
-
-    .btn {
-      background: var(--panel);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 0.78rem;
+    .body-label {
+      position: absolute;
+      transform: translate(-50%, -140%);
+      font-size: 11px;
       font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      letter-spacing: 0.04em;
+      color: #e2e8f0;
+      background: rgba(6, 10, 22, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      transition: border-color 0.15s ease, color 0.15s ease;
     }
 
-    .btn:hover {
-      background: rgba(30, 41, 72, 0.85);
-      border-color: rgba(255, 255, 255, 0.25);
+    .body-label.selected {
+      border-color: var(--accent-cyan);
+      color: #38bdf8;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
     }
 
-    .btn:active {
-      transform: scale(0.95);
-    }
-
-    .btn.supernova {
-      border-color: rgba(251, 113, 133, 0.45);
-      color: #fecdd3;
-    }
-
-    .btn.supernova:hover {
-      background: rgba(225, 29, 72, 0.3);
-      box-shadow: 0 0 16px rgba(251, 113, 133, 0.35);
-    }
-
-    .bottom-dock-wrap {
-      display: flex;
-      justify-content: center;
-      width: 100%;
-    }
-
-    .bottom-dock {
-      pointer-events: auto;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px;
-      background: var(--panel);
+    .glass-panel {
+      background: var(--glass-bg);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      flex-wrap: wrap;
-      justify-content: center;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
     }
 
-    .type-btn {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--muted);
-      border-radius: 11px;
-      padding: 8px 12px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
+    /* Custom sleek scrollbars */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.55);
     }
 
-    .type-btn:hover {
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.06);
+    /* Custom range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25);
+      outline: none;
     }
-
-    .type-btn.active {
-      color: #ffffff;
-      background: rgba(56, 189, 248, 0.16);
-      border-color: rgba(56, 189, 248, 0.5);
-      box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
-    }
-
-    .swatch {
-      width: 10px;
-      height: 10px;
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
       border-radius: 50%;
-      flex-shrink: 0;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
     }
 
-    .swatch.comet { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
-    .swatch.planet { background: #34d399; box-shadow: 0 0 8px #34d399; }
-    .swatch.giant { background: #fb923c; box-shadow: 0 0 8px #fb923c; }
-    .swatch.star { background: #fde047; box-shadow: 0 0 10px #fde047; }
-    .swatch.blackhole {
-      background: #000000;
-      border: 1.5px solid #c084fc;
-      box-shadow: 0 0 10px #a855f7;
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #ffffff;
     }
 
-    @media (max-width: 640px) {
-      .hud { padding: 10px; }
-      .brand p { display: none; }
-      .btn { padding: 7px 10px; font-size: 0.72rem; }
-      .type-btn { padding: 7px 9px; font-size: 0.74rem; }
+    .preset-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(167, 139, 250, 0.24));
+      border-color: rgba(56, 189, 248, 0.7);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+    }
+
+    .drawer-left {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    .drawer-left.collapsed {
+      transform: translateX(calc(-100% - 20px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drawer-right {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    .drawer-right.collapsed {
+      transform: translateX(calc(100% + 20px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(251, 113, 133, 0.35); }
+      50% { box-shadow: 0 0 22px rgba(251, 113, 133, 0.75); }
+    }
+    .supernova-glow {
+      animation: pulseGlow 2.4s infinite;
+    }
+
+    @keyframes bannerPop {
+      0% { transform: translate(-50%, 14px); opacity: 0; }
+      100% { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .banner-animate {
+      animation: bannerPop 0.3s ease-out forwards;
     }
   </style>
 </head>
 <body>
-  <canvas id="space"></canvas>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
 
-  <div class="hud">
-    <div class="top-bar">
-      <div class="brand">
-        <h1><span class="dot"></span>ORBITA</h1>
-        <p>Click & drag anywhere to launch • Watch orbits bend in real time</p>
-        <div class="stats">
-          <span id="bodyCount">Bodies: 0</span>
-          <span id="statusText">Running</span>
+  <!-- Floating 2D Projected Body Labels -->
+  <div id="labels-layer"></div>
+
+  <!-- TOP HUD BAR -->
+  <header class="fixed top-2.5 left-2.5 right-2.5 z-20 pointer-events-none flex flex-col gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand & Drawer Toggles -->
+      <div class="pointer-events-auto glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_12px_#38bdf8]"></span>
+          <div>
+            <h1 class="text-sm sm:text-base font-extrabold tracking-[0.16em] text-white leading-none">ORBITA <span class="text-sky-400">3D</span></h1>
+            <p class="text-[10px] text-slate-400 tracking-wide mt-0.5 hidden sm:block">COSMIC PHYSICS &amp; ASTROPHYSICS LAB</p>
+          </div>
         </div>
+        <div class="h-6 w-px bg-slate-700/70"></div>
+        <button id="toggleLeftBtn" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 transition">
+          Formulas Lab
+        </button>
+        <button id="toggleRightBtn" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/35 text-violet-200 transition">
+          Controls &amp; Inspector
+        </button>
       </div>
 
-      <div class="controls-top">
-        <button class="btn" id="presetSolar">Solar System</button>
-        <button class="btn" id="presetBinary">Binary Stars</button>
-        <button class="btn" id="presetGalaxy">Galaxy</button>
-        <button class="btn supernova" id="btnSupernova">Supernova</button>
-        <button class="btn" id="btnPause">Pause</button>
-        <button class="btn" id="btnSound">Sound: On</button>
-        <button class="btn" id="btnClear">Clear</button>
+      <!-- Scenario Presets -->
+      <div class="pointer-events-auto glass-panel rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto max-w-full custom-scroll">
+        <button class="preset-btn active px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border border-transparent text-slate-300 hover:text-white transition whitespace-nowrap" data-preset="solar">Solar System</button>
+        <button class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border border-transparent text-slate-300 hover:text-white transition whitespace-nowrap" data-preset="galaxy">Spiral Galaxy</button>
+        <button class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border border-transparent text-slate-300 hover:text-white transition whitespace-nowrap" data-preset="collision">Galaxy Collision</button>
+        <button class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border border-transparent text-slate-300 hover:text-white transition whitespace-nowrap" data-preset="binary">Binary &amp; Pulsar</button>
+        <button class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border border-transparent text-slate-300 hover:text-white transition whitespace-nowrap" data-preset="blackhole">Black Hole</button>
+        <button class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border border-transparent text-slate-300 hover:text-white transition whitespace-nowrap" data-preset="earthmoon">Earth-Moon Lab</button>
+      </div>
+
+      <!-- Quick Action Buttons -->
+      <div class="pointer-events-auto glass-panel rounded-2xl p-1.5 flex items-center gap-1.5">
+        <button id="btnPause" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/40 text-white transition">
+          Pause
+        </button>
+        <button id="btnSpawnMode" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 transition">
+          + Spawn
+        </button>
+        <button id="btnSupernova" class="supernova-glow px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/60 text-rose-100 transition">
+          Supernova
+        </button>
+        <button id="btnSound" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/70 hover:bg-slate-700/80 border border-slate-600/40 text-slate-200 transition" title="Toggle Space Audio">
+          SFX: On
+        </button>
       </div>
     </div>
 
-    <div class="bottom-dock-wrap">
-      <div class="bottom-dock" id="typeDock">
-        <button class="type-btn" data-type="comet">
-          <span class="swatch comet"></span>Comet
-        </button>
-        <button class="type-btn active" data-type="planet">
-          <span class="swatch planet"></span>Planet
-        </button>
-        <button class="type-btn" data-type="giant">
-          <span class="swatch giant"></span>Gas Giant
-        </button>
-        <button class="type-btn" data-type="star">
-          <span class="swatch star"></span>Star
-        </button>
-        <button class="type-btn" data-type="blackhole">
-          <span class="swatch blackhole"></span>Black Hole
+    <!-- Spawn Mode Bar (visible only when Spawn Mode is active) -->
+    <div id="spawnBar" class="hidden pointer-events-auto self-center glass-panel rounded-2xl px-3.5 py-2 flex flex-wrap items-center gap-2.5 border-emerald-400/40">
+      <span class="text-xs font-bold text-emerald-300 tracking-wide">SPAWN MODE: Click anywhere on the 3D orbital plane</span>
+      <select id="spawnType" class="bg-slate-900/90 border border-slate-600/50 rounded-lg px-2 py-1 text-xs text-white outline-none">
+        <option value="comet">Comet</option>
+        <option value="planet" selected>Rocky Planet</option>
+        <option value="giant">Gas Giant</option>
+        <option value="star">Star</option>
+        <option value="blackhole">Black Hole</option>
+        <option value="probe">Space Probe</option>
+      </select>
+      <div class="flex items-center gap-1.5 text-xs text-slate-300">
+        <span>Speed:</span>
+        <input id="spawnSpeed" type="range" min="0" max="2.5" step="0.1" value="1.0" class="w-20" />
+        <span id="spawnSpeedVal" class="font-mono-num text-emerald-300">1.0x</span>
+      </div>
+      <button id="closeSpawnBtn" class="px-2 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-300">Done</button>
+    </div>
+  </header>
+
+  <!-- LEFT DRAWER: GREAT SCIENTISTS' FORMULAS LAB -->
+  <aside id="leftDrawer" class="drawer-left fixed top-[74px] bottom-4 left-2.5 w-[310px] sm:w-[345px] max-w-[calc(100vw-20px)] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-700/60 flex items-center justify-between bg-slate-900/40">
+      <div>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.14em] text-sky-300">Scientists &amp; Formulas Lab</h2>
+        <p class="text-[11px] text-slate-400 mt-0.5">Experiment with real equations in 3D</p>
+      </div>
+      <button id="closeLeftBtn" class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-sm flex items-center justify-center">&times;</button>
+    </div>
+
+    <!-- Formula Tabs -->
+    <div class="p-2 border-b border-slate-700/50 grid grid-cols-5 gap-1 bg-slate-950/30">
+      <button class="tab-btn active py-1.5 rounded-lg text-[10px] font-bold border border-transparent text-slate-400 hover:text-white transition" data-tab="newton">Newton</button>
+      <button class="tab-btn py-1.5 rounded-lg text-[10px] font-bold border border-transparent text-slate-400 hover:text-white transition" data-tab="einstein">Einstein</button>
+      <button class="tab-btn py-1.5 rounded-lg text-[10px] font-bold border border-transparent text-slate-400 hover:text-white transition" data-tab="kepler">Kepler</button>
+      <button class="tab-btn py-1.5 rounded-lg text-[10px] font-bold border border-transparent text-slate-400 hover:text-white transition" data-tab="escape">Escape</button>
+      <button class="tab-btn py-1.5 rounded-lg text-[10px] font-bold border border-transparent text-slate-400 hover:text-white transition" data-tab="roche">Roche</button>
+    </div>
+
+    <!-- Formula Tab Contents -->
+    <div class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3 text-xs">
+      <!-- 1. NEWTON TAB -->
+      <div id="tab-newton" class="formula-pane space-y-3">
+        <div class="rounded-xl bg-slate-900/70 border border-sky-500/25 p-3">
+          <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Isaac Newton (1687)</div>
+          <div class="text-sm font-bold text-white mt-0.5">Law of Universal Gravitation</div>
+          <div class="mt-2 py-2 px-3 rounded-lg bg-slate-950/80 border border-slate-700/60 font-mono-num text-center text-sm text-sky-300">
+            F = G &middot; (m&#8321; &middot; m&#8322;) / r&sup2;
+          </div>
+          <p class="text-[11px] text-slate-300 mt-2 leading-relaxed">
+            Every mass attracts every other mass. Double the distance <span class="text-sky-300 font-semibold">r</span>, and gravity drops to one-fourth!
+          </p>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex justify-between">
+            <span class="text-slate-300 font-medium">Gravitational Constant (G)</span>
+            <span id="labGVal" class="font-mono-num text-sky-300 font-semibold">1.00x</span>
+          </div>
+          <input id="labGSlider" type="range" min="0" max="4" step="0.05" value="1" />
+        </div>
+
+        <div class="rounded-xl bg-slate-900/60 border border-slate-700/50 p-3 space-y-1.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Live Calculation (Selected vs Primary)</div>
+          <div class="flex justify-between"><span class="text-slate-400">Selected Body:</span><span id="newtonBody" class="font-semibold text-white">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Distance (r):</span><span id="newtonDist" class="font-mono-num text-sky-300">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Gravity Force (F):</span><span id="newtonForce" class="font-mono-num text-amber-300">--</span></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="expZeroG" class="py-2 px-2.5 rounded-xl font-semibold bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 transition">
+            Turn Gravity OFF (G=0)
+          </button>
+          <button id="expHyperG" class="py-2 px-2.5 rounded-xl font-semibold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 transition">
+            Hyper-Gravity (3x G)
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. EINSTEIN TAB -->
+      <div id="tab-einstein" class="formula-pane hidden space-y-3">
+        <div class="rounded-xl bg-slate-900/70 border border-violet-500/25 p-3">
+          <div class="text-[11px] font-bold text-violet-300 uppercase tracking-wider">Albert Einstein (1915)</div>
+          <div class="text-sm font-bold text-white mt-0.5">General Relativity &amp; Time Dilation</div>
+          <div class="mt-2 py-2 px-2.5 rounded-lg bg-slate-950/80 border border-slate-700/60 font-mono-num text-center text-[11px] text-violet-300 space-y-1">
+            <div>r<sub>s</sub> = 2GM / c&sup2; &nbsp;|&nbsp; E = mc&sup2;</div>
+            <div>&Delta;t' = &Delta;t &middot; &radic;(1 &minus; r<sub>s</sub> / r)</div>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-2 leading-relaxed">
+            Massive objects bend the fabric of spacetime. Closer to a Black Hole's Schwarzschild radius (<span class="text-violet-300">r<sub>s</sub></span>), time itself slows down!
+          </p>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <span class="text-slate-300 font-medium">Speed of Light Scale (c)</span>
+              <span id="labCVal" class="font-mono-num text-violet-300 font-semibold">1.00c</span>
+            </div>
+            <input id="labCSlider" type="range" min="0.2" max="2.5" step="0.05" value="1.0" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <span class="text-slate-300 font-medium">Spacetime Well Depth</span>
+              <span id="labGridDepthVal" class="font-mono-num text-violet-300 font-semibold">1.0x</span>
+            </div>
+            <input id="labGridDepthSlider" type="range" min="0" max="3" step="0.1" value="1.0" />
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-900/60 border border-slate-700/50 p-3 space-y-1.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Live Relativistic Readout</div>
+          <div class="flex justify-between"><span class="text-slate-400">Schwarzschild r<sub>s</sub>:</span><span id="einRs" class="font-mono-num text-violet-300">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Rest Energy (mc&sup2;):</span><span id="einEnergy" class="font-mono-num text-amber-300">--</span></div>
+          <div class="pt-1 border-t border-slate-700/50 text-[11px] text-sky-200" id="einTimeDilation">
+            1 hr near surface = 1.0000 hrs in deep space
+          </div>
+        </div>
+
+        <button id="expCollapseBH" class="w-full py-2 px-3 rounded-xl font-semibold bg-violet-500/25 hover:bg-violet-500/35 border border-violet-400/50 text-violet-100 transition">
+          Collapse Selected into Black Hole
         </button>
       </div>
+
+      <!-- 3. KEPLER TAB -->
+      <div id="tab-kepler" class="formula-pane hidden space-y-3">
+        <div class="rounded-xl bg-slate-900/70 border border-amber-500/25 p-3">
+          <div class="text-[11px] font-bold text-amber-300 uppercase tracking-wider">Johannes Kepler (1619)</div>
+          <div class="text-sm font-bold text-white mt-0.5">Third Law of Planetary Motion</div>
+          <div class="mt-2 py-2 px-3 rounded-lg bg-slate-950/80 border border-slate-700/60 font-mono-num text-center text-xs text-amber-300 space-y-1">
+            <div>T&sup2; = (4&pi;&sup2; / GM) &middot; a&sup3;</div>
+            <div>v = &radic;(GM / r)</div>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-2 leading-relaxed">
+            Planets closer to a star whip around much faster. Increasing the central star's mass pulls orbits tighter and speeds up every planet.
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-slate-900/60 border border-slate-700/50 p-3 space-y-1.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Live Orbital Mechanics</div>
+          <div class="flex justify-between"><span class="text-slate-400">Orbiting Body:</span><span id="kepBody" class="font-semibold text-white">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Semi-Major Axis (a):</span><span id="kepRadius" class="font-mono-num text-sky-300">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Orbital Speed (v):</span><span id="kepSpeed" class="font-mono-num text-emerald-300">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Orbital Period (T):</span><span id="kepPeriod" class="font-mono-num text-amber-300">--</span></div>
+        </div>
+
+        <button id="expDoubleMass" class="w-full py-2 px-3 rounded-xl font-semibold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 transition">
+          Double Central Star Mass (2M)
+        </button>
+      </div>
+
+      <!-- 4. ESCAPE VELOCITY TAB -->
+      <div id="tab-escape" class="formula-pane hidden space-y-3">
+        <div class="rounded-xl bg-slate-900/70 border border-emerald-500/25 p-3">
+          <div class="text-[11px] font-bold text-emerald-300 uppercase tracking-wider">Orbital Mechanics</div>
+          <div class="text-sm font-bold text-white mt-0.5">Escape Velocity &amp; Probe Lab</div>
+          <div class="mt-2 py-2 px-3 rounded-lg bg-slate-950/80 border border-slate-700/60 font-mono-num text-center text-sm text-emerald-300">
+            v<sub>e</sub> = &radic;(2GM / R)
+          </div>
+          <p class="text-[11px] text-slate-300 mt-2 leading-relaxed">
+            Fire a glowing Space Probe from the selected world at different fractions of escape velocity to watch it crash, orbit, or escape forever!
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-slate-900/60 border border-slate-700/50 p-3 space-y-1.5">
+          <div class="flex justify-between"><span class="text-slate-400">Launch World:</span><span id="escWorld" class="font-semibold text-white">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Escape Velocity (v<sub>e</sub>):</span><span id="escVe" class="font-mono-num text-emerald-300">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Current Speed:</span><span id="escCur" class="font-mono-num text-sky-300">--</span></div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-semibold text-slate-300">Launch Space Probe at % of Escape Velocity:</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button class="probe-launch-btn py-2 px-2 rounded-xl text-[11px] font-semibold bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 transition" data-ratio="0.50">50% — Crash</button>
+            <button class="probe-launch-btn py-2 px-2 rounded-xl text-[11px] font-semibold bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 transition" data-ratio="0.71">71% — Circular</button>
+            <button class="probe-launch-btn py-2 px-2 rounded-xl text-[11px] font-semibold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 transition" data-ratio="0.90">90% — Elliptical</button>
+            <button class="probe-launch-btn py-2 px-2 rounded-xl text-[11px] font-semibold bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 transition" data-ratio="1.15">115% — Escape!</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. ROCHE LIMIT TAB -->
+      <div id="tab-roche" class="formula-pane hidden space-y-3">
+        <div class="rounded-xl bg-slate-900/70 border border-rose-500/25 p-3">
+          <div class="text-[11px] font-bold text-rose-300 uppercase tracking-wider">&Eacute;douard Roche (1848)</div>
+          <div class="text-sm font-bold text-white mt-0.5">Roche Limit (Tidal Shredding)</div>
+          <div class="mt-2 py-2 px-3 rounded-lg bg-slate-950/80 border border-slate-700/60 font-mono-num text-center text-xs text-rose-300">
+            d &approx; 2.44 &middot; R<sub>M</sub> &middot; (&rho;<sub>M</sub> / &rho;<sub>m</sub>)<sup>1/3</sup>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-2 leading-relaxed">
+            If a moon or planet drifts inside the glowing red Roche Limit of a massive body, tidal gravity pulls its near side so much harder than its far side that it shatters into a planetary ring!
+          </p>
+        </div>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-700/50 cursor-pointer">
+          <span class="font-medium text-slate-200">Show Red Roche Limit Ring</span>
+          <input id="toggleRocheRing" type="checkbox" class="accent-rose-500 w-4 h-4" checked />
+        </label>
+
+        <div class="rounded-xl bg-slate-900/60 border border-slate-700/50 p-3 space-y-1.5">
+          <div class="flex justify-between"><span class="text-slate-400">Primary Body:</span><span id="rochePrimary" class="font-semibold text-white">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Roche Radius (d):</span><span id="rocheDist" class="font-mono-num text-rose-300">--</span></div>
+        </div>
+
+        <button id="expPushRoche" class="w-full py-2.5 px-3 rounded-xl font-bold bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/60 text-rose-100 transition">
+          Push Selected Inside Roche Limit
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT DRAWER: UNIVERSAL FORCES & PLANET INSPECTOR -->
+  <aside id="rightDrawer" class="drawer-right fixed top-[74px] bottom-4 right-2.5 w-[310px] sm:w-[345px] max-w-[calc(100vw-20px)] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-700/60 flex items-center justify-between bg-slate-900/40">
+      <div>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.14em] text-violet-300">Forces &amp; Planet Inspector</h2>
+        <p class="text-[11px] text-slate-400 mt-0.5">Control time, gravity, mass &amp; worlds</p>
+      </div>
+      <button id="closeRightBtn" class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-sm flex items-center justify-center">&times;</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-4 text-xs">
+      <!-- UNIVERSAL FORCES & TIME -->
+      <section class="space-y-2.5">
+        <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Universal Forces &amp; Time</div>
+
+        <!-- Time Scale -->
+        <div class="space-y-1">
+          <div class="flex justify-between">
+            <span class="text-slate-300">Time Scale (Reverse to 10x)</span>
+            <span id="timeScaleVal" class="font-mono-num text-sky-300 font-semibold">1.0x</span>
+          </div>
+          <input id="timeScaleSlider" type="range" min="-1" max="10" step="0.1" value="1" />
+        </div>
+
+        <!-- Gravity Strength -->
+        <div class="space-y-1">
+          <div class="flex justify-between">
+            <span class="text-slate-300">Gravity Strength (G)</span>
+            <span id="gravityVal" class="font-mono-num text-sky-300 font-semibold">1.00x</span>
+          </div>
+          <input id="gravitySlider" type="range" min="0" max="4" step="0.05" value="1" />
+        </div>
+
+        <!-- Dark Energy -->
+        <div class="space-y-1">
+          <div class="flex justify-between">
+            <span class="text-slate-300">Dark Energy Expansion (&Lambda;)</span>
+            <span id="darkEnergyVal" class="font-mono-num text-violet-300 font-semibold">0.00</span>
+          </div>
+          <input id="darkEnergySlider" type="range" min="0" max="2" step="0.05" value="0" />
+        </div>
+
+        <!-- Cosmic Dust Drag -->
+        <div class="space-y-1">
+          <div class="flex justify-between">
+            <span class="text-slate-300">Cosmic Dust Drag (Friction)</span>
+            <span id="dragVal" class="font-mono-num text-amber-300 font-semibold">0.00</span>
+          </div>
+          <input id="dragSlider" type="range" min="0" max="1" step="0.02" value="0" />
+        </div>
+
+        <!-- Visual Toggles -->
+        <div class="grid grid-cols-2 gap-1.5 pt-1">
+          <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-900/60 border border-slate-700/50 cursor-pointer">
+            <input id="toggleGrid" type="checkbox" class="accent-sky-400" checked />
+            <span class="text-[11px] text-slate-200">Spacetime Grid</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-900/60 border border-slate-700/50 cursor-pointer">
+            <input id="toggleTrails" type="checkbox" class="accent-sky-400" checked />
+            <span class="text-[11px] text-slate-200">Orbit Trails</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-900/60 border border-slate-700/50 cursor-pointer">
+            <input id="toggleVectors" type="checkbox" class="accent-sky-400" />
+            <span class="text-[11px] text-slate-200">Force Vectors</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-900/60 border border-slate-700/50 cursor-pointer">
+            <input id="toggleLabels" type="checkbox" class="accent-sky-400" checked />
+            <span class="text-[11px] text-slate-200">Body Labels</span>
+          </label>
+        </div>
+      </section>
+
+      <div class="h-px bg-slate-700/60"></div>
+
+      <!-- PLANET & BODY INSPECTOR -->
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Body Inspector</span>
+          <select id="bodySelect" class="bg-slate-900/90 border border-slate-600/60 rounded-lg px-2 py-1 text-[11px] text-white max-w-[165px] outline-none"></select>
+        </div>
+
+        <!-- Selected Body Profile Card -->
+        <div class="rounded-xl bg-slate-900/70 border border-slate-700/60 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <div id="inspName" class="text-sm font-extrabold text-white">Earth</div>
+              <div id="inspType" class="text-[10px] uppercase tracking-wider text-sky-400 font-semibold">Rocky Planet</div>
+            </div>
+            <button id="btnFocusCam" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 transition">
+              Follow Cam
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 text-[11px] pt-1">
+            <div class="bg-slate-950/60 rounded-lg p-1.5 border border-slate-800">
+              <div class="text-[9px] text-slate-400 uppercase">Surface Gravity</div>
+              <div id="inspGravity" class="font-mono-num font-semibold text-emerald-300">9.81 m/s&sup2;</div>
+            </div>
+            <div class="bg-slate-950/60 rounded-lg p-1.5 border border-slate-800">
+              <div class="text-[9px] text-slate-400 uppercase">Escape Velocity</div>
+              <div id="inspEscape" class="font-mono-num font-semibold text-sky-300">11.2 km/s</div>
+            </div>
+            <div class="bg-slate-950/60 rounded-lg p-1.5 border border-slate-800">
+              <div class="text-[9px] text-slate-400 uppercase">Avg Temp</div>
+              <div id="inspTemp" class="font-mono-num font-semibold text-amber-300">15 &deg;C</div>
+            </div>
+            <div class="bg-slate-950/60 rounded-lg p-1.5 border border-slate-800">
+              <div class="text-[9px] text-slate-400 uppercase">Sim Mass</div>
+              <div id="inspSimMass" class="font-mono-num font-semibold text-violet-300">10.0</div>
+            </div>
+          </div>
+
+          <!-- You on This World -->
+          <div class="rounded-lg bg-sky-500/10 border border-sky-400/25 p-2 text-[11px]">
+            <div class="font-bold text-sky-300 text-[10px] uppercase tracking-wider mb-0.5">You on This World (60 kg)</div>
+            <div id="inspYouWorld" class="text-slate-200 leading-snug">Weight: 60 kg &bull; Max Jump: 0.50 m</div>
+          </div>
+
+          <p id="inspFact" class="text-[11px] text-slate-300 leading-relaxed italic">
+            Earth is the only known world with liquid surface oceans and plate tectonics.
+          </p>
+        </div>
+
+        <!-- Live Modifiers -->
+        <div class="space-y-2">
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <span class="text-slate-300">Modify Mass (Ignite Star / Collapse BH!)</span>
+              <span id="modMassVal" class="font-mono-num text-violet-300 font-semibold">10</span>
+            </div>
+            <input id="modMassSlider" type="range" min="1" max="3200" step="1" value="10" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <span class="text-slate-300">Modify Radius / Size</span>
+              <span id="modRadiusVal" class="font-mono-num text-sky-300 font-semibold">1.6</span>
+            </div>
+            <input id="modRadiusSlider" type="range" min="0.5" max="12" step="0.1" value="1.6" />
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 pt-1">
+            <button id="btnVelBoost" class="py-1.5 rounded-lg font-semibold bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 transition">+20% Vel</button>
+            <button id="btnVelBrake" class="py-1.5 rounded-lg font-semibold bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 transition">-20% Vel</button>
+            <button id="btnCircularize" class="py-1.5 rounded-lg font-semibold bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 transition">Circularize</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btnShatter" class="py-1.5 rounded-lg font-semibold bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 transition">Shatter into Ring</button>
+            <button id="btnDeleteBody" class="py-1.5 rounded-lg font-semibold bg-slate-800 hover:bg-rose-900/50 border border-slate-600/50 text-slate-300 hover:text-rose-200 transition">Delete Body</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- BOTTOM-CENTER: LIVE ASTROPHYSICS DISCOVERY BANNER -->
+  <div id="discoveryBanner" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[92vw] max-w-[540px] glass-panel rounded-2xl px-4 py-3 border-sky-400/35 pointer-events-auto banner-animate">
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex items-start gap-2.5">
+        <span class="mt-0.5 w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24] shrink-0"></span>
+        <div>
+          <div id="discoveryTitle" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">Welcome to ORBITA 3D</div>
+          <p id="discoveryText" class="text-xs text-slate-200 mt-0.5 leading-relaxed">
+            Drag to orbit in 3D, scroll to zoom, and click any planet to inspect it. Open the Formulas Lab on the left to bend spacetime, turn off gravity, or launch probes!
+          </p>
+        </div>
+      </div>
+      <button id="closeDiscoveryBtn" class="text-slate-400 hover:text-white text-sm leading-none px-1">&times;</button>
     </div>
   </div>
 
   <script>
     (() => {
-      const canvas = document.getElementById("space");
-      const ctx = canvas.getContext("2d");
-
-      const bodyCountEl = document.getElementById("bodyCount");
-      const statusTextEl = document.getElementById("statusText");
-      const btnPause = document.getElementById("btnPause");
-      const btnSound = document.getElementById("btnSound");
-
-      // Physics & performance limits
-      const G = 0.55;
-      const SOFTENING = 140;
-      const MAX_BODIES = 120;
-      const MAX_SPARKS = 450;
-      const LAUNCH_SCALE = 0.045;
-      const BLACKHOLE_THRESHOLD = 2200;
-
-      const BODY_CONFIG = {
-        comet:     { mass: 4,    radius: 3.5, palette: ["#38bdf8", "#67e8f9", "#a5f3fc"], trailLen: 38 },
-        planet:    { mass: 22,   radius: 7,   palette: ["#34d399", "#60a5fa", "#a78bfa", "#f472b6", "#fbbf24"], trailLen: 46 },
-        giant:     { mass: 95,   radius: 12,  palette: ["#fb923c", "#f97316", "#f59e0b", "#ec4899"], trailLen: 50 },
-        star:      { mass: 950,  radius: 21,  palette: ["#fef08a", "#fde047", "#fdba74", "#bae6fd"], trailLen: 30 },
-        blackhole: { mass: 2600, radius: 18,  palette: ["#c084fc"], trailLen: 22 }
-      };
-
-      let width = window.innerWidth;
-      let height = window.innerHeight;
-      let dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-      let bodies = [];
-      let sparks = [];
-      let shockwaves = [];
-      let bgStars = [];
-
-      let selectedType = "planet";
-      let paused = false;
-      let soundEnabled = true;
-      let shakeIntensity = 0;
-
-      // Drag-to-launch state
-      let dragging = false;
-      let dragStart = { x: 0, y: 0 };
-      let dragCurrent = { x: 0, y: 0 };
-      let previewColor = "#34d399";
-
-      // --- Synthesized Web Audio Engine (zero external files) ---
+      // =========================================================================
+      // 1. SYNTHESIZED WEB AUDIO ENGINE (Zero external audio files)
+      // =========================================================================
       const AudioFX = (() => {
         let actx = null;
+        let enabled = true;
 
-        function ensureContext() {
-          if (!soundEnabled) return null;
+        function ctx() {
+          if (!enabled) return null;
           if (!actx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (!Ctx) return null;
-            actx = new Ctx();
+            const C = window.AudioContext || window.webkitAudioContext;
+            if (!C) return null;
+            actx = new C();
           }
-          if (actx.state === "suspended") {
-            actx.resume().catch(() => {});
-          }
+          if (actx.state === 'suspended') actx.resume().catch(() => {});
           return actx;
         }
 
-        function playLaunch(type) {
-          const c = ensureContext();
+        function playTone(freqStart, freqEnd, duration, type = 'sine', vol = 0.07) {
+          const c = ctx();
           if (!c) return;
           try {
             const now = c.currentTime;
             const osc = c.createOscillator();
             const gain = c.createGain();
-            const baseFreq = type === "blackhole" ? 110 : type === "star" ? 180 : type === "giant" ? 240 : type === "planet" ? 340 : 480;
-
-            osc.type = type === "blackhole" ? "sawtooth" : "sine";
-            osc.frequency.setValueAtTime(baseFreq, now);
-            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.14);
-
-            gain.gain.setValueAtTime(0.06, now);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-
+            osc.type = type;
+            osc.frequency.setValueAtTime(freqStart, now);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
             osc.connect(gain);
             gain.connect(c.destination);
             osc.start(now);
-            osc.stop(now + 0.19);
+            osc.stop(now + duration + 0.02);
           } catch (_) {}
         }
 
-        function playCollision(mass) {
-          const c = ensureContext();
-          if (!c) return;
-          try {
-            const now = c.currentTime;
-            const osc = c.createOscillator();
-            const gain = c.createGain();
-            const freq = Math.max(70, Math.min(420, 360 - Math.log10(mass + 1) * 75));
-
-            osc.type = "triangle";
-            osc.frequency.setValueAtTime(freq, now);
-            osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + 0.25);
-
-            gain.gain.setValueAtTime(0.08, now);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
-
-            osc.connect(gain);
-            gain.connect(c.destination);
-            osc.start(now);
-            osc.stop(now + 0.27);
-          } catch (_) {}
-        }
-
-        function playSupernova() {
-          const c = ensureContext();
-          if (!c) return;
-          try {
-            const now = c.currentTime;
-            const osc = c.createOscillator();
-            const gain = c.createGain();
-            osc.type = "sawtooth";
-            osc.frequency.setValueAtTime(160, now);
-            osc.frequency.exponentialRampToValueAtTime(34, now + 0.7);
-
-            gain.gain.setValueAtTime(0.14, now);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
-
-            osc.connect(gain);
-            gain.connect(c.destination);
-            osc.start(now);
-            osc.stop(now + 0.76);
-          } catch (_) {}
-        }
-
-        return { playLaunch, playCollision, playSupernova };
+        return {
+          get enabled() { return enabled; },
+          set enabled(v) { enabled = v; },
+          launch: () => playTone(280, 560, 0.22, 'sine', 0.06),
+          collision: () => playTone(160, 48, 0.32, 'triangle', 0.09),
+          supernova: () => {
+            playTone(180, 28, 1.1, 'sawtooth', 0.13);
+            playTone(420, 65, 0.7, 'triangle', 0.08);
+          },
+          blackhole: () => playTone(110, 36, 0.9, 'sawtooth', 0.10),
+          shatter: () => playTone(520, 140, 0.35, 'square', 0.05)
+        };
       })();
 
-      // --- Helper functions ---
-      function pickRandom(arr) {
-        return arr[Math.floor(Math.random() * arr.length)];
+      // =========================================================================
+      // 2. PROCEDURAL CANVAS TEXTURES (No external image URLs)
+      // =========================================================================
+      function makeTexture(width, height, drawFn) {
+        const c = document.createElement('canvas');
+        c.width = width;
+        c.height = height;
+        const g = c.getContext('2d');
+        drawFn(g, width, height);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
       }
 
-      function computeRadius(mass, type) {
-        if (type === "blackhole") return Math.min(28, 15 + Math.pow(mass, 0.14));
-        if (type === "star") return Math.min(32, 14 + Math.pow(mass, 0.22));
-        return Math.min(20, 2.4 + Math.pow(mass, 0.34));
-      }
+      const Textures = {
+        glowSprite: makeTexture(128, 128, (g, w, h) => {
+          const grad = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+          grad.addColorStop(0, 'rgba(255,255,255,1)');
+          grad.addColorStop(0.25, 'rgba(255,255,255,0.65)');
+          grad.addColorStop(0.6, 'rgba(255,255,255,0.18)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = grad;
+          g.fillRect(0, 0, w, h);
+        }),
 
-      function initBgStars() {
-        bgStars = [];
-        const count = Math.floor((width * height) / 6500);
-        for (let i = 0; i < count; i++) {
-          bgStars.push({
-            x: Math.random() * width,
-            y: Math.random() * height,
-            size: Math.random() * 1.6 + 0.3,
-            baseAlpha: Math.random() * 0.65 + 0.15,
-            speed: Math.random() * 0.002 + 0.0006,
-            phase: Math.random() * Math.PI * 2
+        star: makeTexture(256, 128, (g, w, h) => {
+          const grad = g.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0, '#fff7ed');
+          grad.addColorStop(0.5, '#fbbf24');
+          grad.addColorStop(1, '#f97316');
+          g.fillStyle = grad;
+          g.fillRect(0, 0, w, h);
+          for (let i = 0; i < 420; i++) {
+            g.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(234,88,12,0.25)';
+            g.beginPath();
+            g.arc(Math.random() * w, Math.random() * h, Math.random() * 8 + 2, 0, Math.PI * 2);
+            g.fill();
+          }
+        }),
+
+        blueStar: makeTexture(256, 128, (g, w, h) => {
+          g.fillStyle = '#38bdf8';
+          g.fillRect(0, 0, w, h);
+          for (let i = 0; i < 320; i++) {
+            g.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.4)' : 'rgba(14,165,233,0.35)';
+            g.beginPath();
+            g.arc(Math.random() * w, Math.random() * h, Math.random() * 7 + 2, 0, Math.PI * 2);
+            g.fill();
+          }
+        }),
+
+        earth: makeTexture(512, 256, (g, w, h) => {
+          // Deep ocean
+          g.fillStyle = '#0c4a6e';
+          g.fillRect(0, 0, w, h);
+          const oceanGrad = g.createLinearGradient(0, 0, 0, h);
+          oceanGrad.addColorStop(0, '#1e3a8a');
+          oceanGrad.addColorStop(0.5, '#0284c7');
+          oceanGrad.addColorStop(1, '#1e3a8a');
+          g.fillStyle = oceanGrad;
+          g.fillRect(0, 0, w, h);
+
+          // Procedural continents
+          const continents = [
+            [110, 95, 55, 36], [140, 145, 32, 48], [260, 82, 65, 38],
+            [285, 138, 42, 46], [380, 90, 72, 42], [410, 165, 36, 24]
+          ];
+          continents.forEach(([cx, cy, rx, ry]) => {
+            g.fillStyle = '#15803d';
+            for (let k = 0; k < 18; k++) {
+              g.beginPath();
+              g.arc(cx + (Math.random() - 0.5) * rx, cy + (Math.random() - 0.5) * ry, Math.random() * 20 + 8, 0, Math.PI * 2);
+              g.fill();
+            }
+            g.fillStyle = '#65a30d';
+            for (let k = 0; k < 8; k++) {
+              g.beginPath();
+              g.arc(cx + (Math.random() - 0.5) * rx * 0.7, cy + (Math.random() - 0.5) * ry * 0.7, Math.random() * 12 + 5, 0, Math.PI * 2);
+              g.fill();
+            }
           });
-        }
-      }
 
-      function resize() {
-        width = window.innerWidth;
-        height = window.innerHeight;
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.floor(width * dpr);
-        canvas.height = Math.floor(height * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        initBgStars();
-      }
+          // Polar ice caps
+          g.fillStyle = '#f8fafc';
+          g.fillRect(0, 0, w, 18);
+          g.fillRect(0, h - 18, w, 18);
 
-      function createBody({ x, y, vx = 0, vy = 0, type = "planet", mass, color }) {
-        const cfg = BODY_CONFIG[type] || BODY_CONFIG.planet;
-        const m = mass ?? cfg.mass;
-        return {
-          x,
-          y,
-          vx,
-          vy,
-          mass: m,
-          type,
-          color: color || pickRandom(cfg.palette),
-          radius: computeRadius(m, type),
-          trail: [],
-          maxTrail: cfg.trailLen
-        };
-      }
+          // Subtle clouds
+          g.fillStyle = 'rgba(255,255,255,0.28)';
+          for (let i = 0; i < 65; i++) {
+            g.beginPath();
+            g.ellipse(Math.random() * w, 25 + Math.random() * (h - 50), Math.random() * 32 + 10, Math.random() * 7 + 2, 0, 0, Math.PI * 2);
+            g.fill();
+          }
+        }),
 
-      function spawnSparks(x, y, color, count = 18, speedScale = 1) {
-        for (let i = 0; i < count; i++) {
-          if (sparks.length >= MAX_SPARKS) sparks.shift();
-          const angle = Math.random() * Math.PI * 2;
-          const speed = (Math.random() * 3.5 + 0.7) * speedScale;
-          sparks.push({
-            x,
-            y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            life: 1,
-            decay: Math.random() * 0.02 + 0.014,
-            size: Math.random() * 2.4 + 0.8,
-            color
+        mercury: makeTexture(256, 128, (g, w, h) => {
+          g.fillStyle = '#94a3b8';
+          g.fillRect(0, 0, w, h);
+          for (let i = 0; i < 160; i++) {
+            g.fillStyle = i % 2 === 0 ? 'rgba(71,85,105,0.45)' : 'rgba(203,213,225,0.35)';
+            g.beginPath();
+            g.arc(Math.random() * w, Math.random() * h, Math.random() * 7 + 1.5, 0, Math.PI * 2);
+            g.fill();
+          }
+        }),
+
+        venus: makeTexture(256, 128, (g, w, h) => {
+          const grad = g.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0, '#fde68a');
+          grad.addColorStop(0.5, '#d97706');
+          grad.addColorStop(1, '#f59e0b');
+          g.fillStyle = grad;
+          g.fillRect(0, 0, w, h);
+          for (let y = 0; y < h; y += 6) {
+            g.fillStyle = `rgba(255,251,235,${Math.random() * 0.25})`;
+            g.fillRect(0, y, w, 3);
+          }
+        }),
+
+        mars: makeTexture(256, 128, (g, w, h) => {
+          g.fillStyle = '#c2410c';
+          g.fillRect(0, 0, w, h);
+          for (let i = 0; i < 180; i++) {
+            g.fillStyle = i % 2 === 0 ? 'rgba(154,52,18,0.45)' : 'rgba(251,146,60,0.35)';
+            g.beginPath();
+            g.arc(Math.random() * w, Math.random() * h, Math.random() * 11 + 2, 0, Math.PI * 2);
+            g.fill();
+          }
+          g.fillStyle = 'rgba(248,250,252,0.75)';
+          g.fillRect(0, 0, w, 9);
+          g.fillRect(0, h - 9, w, 9);
+        }),
+
+        jupiter: makeTexture(512, 256, (g, w, h) => {
+          const bands = ['#d6b88d', '#b45309', '#f5e1c0', '#9a3412', '#e7cba9', '#c27838', '#f3e5d0', '#a16207'];
+          const bh = h / bands.length;
+          bands.forEach((col, i) => {
+            g.fillStyle = col;
+            g.fillRect(0, i * bh, w, bh + 1);
           });
+          // Turbulent streaks
+          for (let i = 0; i < 90; i++) {
+            g.fillStyle = 'rgba(255,255,255,0.12)';
+            g.fillRect(Math.random() * w, Math.random() * h, Math.random() * 80 + 20, 2);
+          }
+          // Great Red Spot
+          g.fillStyle = '#b91c1c';
+          g.beginPath();
+          g.ellipse(w * 0.62, h * 0.62, 26, 15, 0, 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = '#fca5a5';
+          g.lineWidth = 2;
+          g.stroke();
+        }),
+
+        saturn: makeTexture(256, 128, (g, w, h) => {
+          const bands = ['#fef3c7', '#e5c185', '#d4a373', '#fde68a', '#c99b63', '#f5deb3'];
+          const bh = h / bands.length;
+          bands.forEach((col, i) => {
+            g.fillStyle = col;
+            g.fillRect(0, i * bh, w, bh + 1);
+          });
+        }),
+
+        neptune: makeTexture(256, 128, (g, w, h) => {
+          const grad = g.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0, '#1d4ed8');
+          grad.addColorStop(0.5, '#2563eb');
+          grad.addColorStop(1, '#1e3a8a');
+          g.fillStyle = grad;
+          g.fillRect(0, 0, w, h);
+          for (let y = 0; y < h; y += 8) {
+            g.fillStyle = 'rgba(147,197,253,0.18)';
+            g.fillRect(0, y, w, 2.5);
+          }
+        }),
+
+        moon: makeTexture(256, 128, (g, w, h) => {
+          g.fillStyle = '#cbd5e1';
+          g.fillRect(0, 0, w, h);
+          for (let i = 0; i < 140; i++) {
+            g.fillStyle = 'rgba(100,116,139,0.45)';
+            g.beginPath();
+            g.arc(Math.random() * w, Math.random() * h, Math.random() * 8 + 1.5, 0, Math.PI * 2);
+            g.fill();
+          }
+        })
+      };
+
+      // =========================================================================
+      // 3. THREE.JS SCENE, RENDERER & CUSTOM DAMPED SPHERICAL ORBIT CAMERA
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const labelsLayer = document.getElementById('labels-layer');
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 4500);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setClearColor(0x02040a, 1);
+      container.appendChild(renderer.domElement);
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0x475569, 0.85);
+      scene.add(ambientLight);
+      const sunPointLight = new THREE.PointLight(0xfffbeb, 2.4, 900, 1.1);
+      scene.add(sunPointLight);
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.35);
+      rimLight.position.set(120, 180, -140);
+      scene.add(rimLight);
+
+      // Custom Damped Spherical Orbit Camera State
+      const camState = {
+        theta: 0.65,
+        phi: 1.05,
+        radius: 135,
+        target: new THREE.Vector3(0, 0, 0),
+        goalTheta: 0.65,
+        goalPhi: 1.05,
+        goalRadius: 135,
+        goalTarget: new THREE.Vector3(0, 0, 0),
+        followBody: null
+      };
+
+      function updateCamera() {
+        if (camState.followBody && bodies.includes(camState.followBody)) {
+          camState.goalTarget.copy(camState.followBody.pos);
         }
+        const damp = 0.1;
+        camState.theta += (camState.goalTheta - camState.theta) * damp;
+        camState.phi += (camState.goalPhi - camState.phi) * damp;
+        camState.radius += (camState.goalRadius - camState.radius) * damp;
+        camState.target.lerp(camState.goalTarget, damp);
+
+        const sinPhi = Math.sin(camState.phi);
+        camera.position.set(
+          camState.target.x + camState.radius * sinPhi * Math.sin(camState.theta),
+          camState.target.y + camState.radius * Math.cos(camState.phi),
+          camState.target.z + camState.radius * sinPhi * Math.cos(camState.theta)
+        );
+        camera.lookAt(camState.target);
       }
 
-      function spawnShockwave(x, y, color, maxRadius = 110) {
-        shockwaves.push({
-          x,
-          y,
-          radius: 6,
-          maxRadius,
-          alpha: 0.85,
-          color
-        });
-      }
-
-      // --- Presets ---
-      function loadSolarSystem() {
-        bodies = [];
-        sparks = [];
-        shockwaves = [];
-        const cx = width / 2;
-        const cy = height / 2;
-        const sunMass = 1200;
-
-        bodies.push(createBody({ x: cx, y: cy, type: "star", mass: sunMass, color: "#fde047" }));
-
-        const minDim = Math.min(width, height);
-        const orbits = [
-          { dist: minDim * 0.13, type: "comet",  color: "#67e8f9" },
-          { dist: minDim * 0.21, type: "planet", color: "#34d399" },
-          { dist: minDim * 0.29, type: "planet", color: "#60a5fa" },
-          { dist: minDim * 0.37, type: "giant",  color: "#fb923c" },
-          { dist: minDim * 0.45, type: "planet", color: "#a78bfa" }
+      // =========================================================================
+      // 4. DEEP SPACE STARFIELD & NEBULA SPRITES
+      // =========================================================================
+      function createStarfield() {
+        const count = 3400;
+        const pos = new Float32Array(count * 3);
+        const col = new Float32Array(count * 3);
+        const palette = [
+          new THREE.Color(0xffffff),
+          new THREE.Color(0xbae6fd),
+          new THREE.Color(0xfde68a),
+          new THREE.Color(0xc4b5fd),
+          new THREE.Color(0xfecdd3)
         ];
 
-        orbits.forEach((o, idx) => {
-          const angle = (idx * 1.35) + 0.4;
-          const r = Math.max(55, o.dist);
-          const speed = Math.sqrt((G * sunMass * r * r) / Math.pow(r * r + SOFTENING, 1.5));
-          bodies.push(createBody({
-            x: cx + Math.cos(angle) * r,
-            y: cy + Math.sin(angle) * r,
-            vx: -Math.sin(angle) * speed,
-            vy: Math.cos(angle) * speed,
-            type: o.type,
-            color: o.color
-          }));
-        });
-      }
-
-      function loadBinaryStars() {
-        bodies = [];
-        sparks = [];
-        shockwaves = [];
-        const cx = width / 2;
-        const cy = height / 2;
-        const starMass = 950;
-        const r = Math.min(width, height) * 0.11;
-
-        const vStar = Math.sqrt((2 * G * starMass * r * r) / Math.pow(4 * r * r + SOFTENING, 1.5));
-        bodies.push(createBody({ x: cx - r, y: cy, vx: 0, vy: -vStar, type: "star", mass: starMass, color: "#fde047" }));
-        bodies.push(createBody({ x: cx + r, y: cy, vx: 0, vy: vStar,  type: "star", mass: starMass, color: "#93c5fd" }));
-
-        const totalMass = starMass * 2;
-        const ringCount = 18;
-        for (let i = 0; i < ringCount; i++) {
-          const angle = (i / ringCount) * Math.PI * 2;
-          const dist = Math.min(width, height) * (0.32 + (i % 3) * 0.055);
-          const speed = Math.sqrt((G * totalMass * dist * dist) / Math.pow(dist * dist + SOFTENING, 1.5));
-          bodies.push(createBody({
-            x: cx + Math.cos(angle) * dist,
-            y: cy + Math.sin(angle) * dist,
-            vx: -Math.sin(angle) * speed,
-            vy: Math.cos(angle) * speed,
-            type: i % 4 === 0 ? "planet" : "comet"
-          }));
-        }
-      }
-
-      function loadGalaxy() {
-        bodies = [];
-        sparks = [];
-        shockwaves = [];
-        const cx = width / 2;
-        const cy = height / 2;
-        const bhMass = 2600;
-
-        bodies.push(createBody({ x: cx, y: cy, type: "blackhole", mass: bhMass }));
-
-        const count = 46;
-        const maxR = Math.min(width, height) * 0.44;
         for (let i = 0; i < count; i++) {
-          const arm = i % 2;
-          const progress = (i + 3) / (count + 3);
-          const dist = 58 + progress * (maxR - 58);
-          const angle = progress * Math.PI * 3.2 + arm * Math.PI + (Math.random() - 0.5) * 0.28;
-          const speed = Math.sqrt((G * bhMass * dist * dist) / Math.pow(dist * dist + SOFTENING, 1.5));
+          const r = 650 + Math.random() * 1400;
+          const u = Math.random();
+          const v = Math.random();
+          const theta = u * 2.0 * Math.PI;
+          const phi = Math.acos(2.0 * v - 1.0);
+          pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          pos[i * 3 + 1] = r * Math.cos(phi);
+          pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
 
-          bodies.push(createBody({
-            x: cx + Math.cos(angle) * dist,
-            y: cy + Math.sin(angle) * dist,
-            vx: -Math.sin(angle) * speed,
-            vy: Math.cos(angle) * speed,
-            type: i % 5 === 0 ? "planet" : "comet"
-          }));
+          const c = palette[Math.floor(Math.random() * palette.length)];
+          col[i * 3] = c.r;
+          col[i * 3 + 1] = c.g;
+          col[i * 3 + 2] = c.b;
         }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        const mat = new THREE.PointsMaterial({
+          size: 2.1,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false
+        });
+        scene.add(new THREE.Points(geo, mat));
+
+        // Subtle glowing nebula clouds
+        const nebulaColors = [0x1d4ed8, 0x7c3aed, 0x0e7490, 0xbe185d];
+        for (let i = 0; i < 10; i++) {
+          const smat = new THREE.SpriteMaterial({
+            map: Textures.glowSprite,
+            color: nebulaColors[i % nebulaColors.length],
+            transparent: true,
+            opacity: 0.08,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const sp = new THREE.Sprite(smat);
+          const ang = (i / 10) * Math.PI * 2;
+          sp.position.set(Math.cos(ang) * 520, (Math.random() - 0.5) * 260, Math.sin(ang) * 520);
+          sp.scale.set(360, 360, 1);
+          scene.add(sp);
+        }
+      }
+      createStarfield();
+
+      // =========================================================================
+      // 5. DYNAMIC 3D SPACETIME CURVATURE GRID (EINSTEIN GRAVITY WELL)
+      // =========================================================================
+      const GRID_SIZE = 280;
+      const GRID_SEGS = 56;
+      const gridGeo = new THREE.PlaneGeometry(GRID_SIZE, GRID_SIZE, GRID_SEGS, GRID_SEGS);
+      gridGeo.rotateX(-Math.PI / 2);
+
+      const gridPosAttr = gridGeo.attributes.position;
+      const gridColors = new Float32Array(gridPosAttr.count * 3);
+      gridGeo.setAttribute('color', new THREE.BufferAttribute(gridColors, 3));
+
+      const gridMat = new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.32
+      });
+      const spacetimeGrid = new THREE.Mesh(gridGeo, gridMat);
+      spacetimeGrid.position.y = -14;
+      scene.add(spacetimeGrid);
+
+      const cFlat = new THREE.Color(0x1e3a8a);
+      const cMid = new THREE.Color(0x7c3aed);
+      const cDeep = new THREE.Color(0xf59e0b);
+      const cExtreme = new THREE.Color(0xf43f5e);
+      const tmpColor = new THREE.Color();
+
+      function updateSpacetimeGrid() {
+        if (!spacetimeGrid.visible) return;
+        const pos = gridGeo.attributes.position;
+        const col = gridGeo.attributes.color;
+        const depthScale = sim.gridDepth * Math.max(0.15, sim.G);
+
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          let dip = 0;
+
+          for (let b = 0; b < bodies.length; b++) {
+            const body = bodies[b];
+            if (body.mass < 4) continue;
+            const dx = x - body.pos.x;
+            const dz = z - body.pos.z;
+            const dist = Math.sqrt(dx * dx + dz * dz + 36);
+            dip += (body.mass * 0.14 * depthScale) / dist;
+          }
+
+          dip = Math.min(48, dip);
+          pos.setY(i, -dip);
+
+          const t = Math.min(1, dip / 28);
+          if (t < 0.35) {
+            tmpColor.lerpColors(cFlat, cMid, t / 0.35);
+          } else if (t < 0.7) {
+            tmpColor.lerpColors(cMid, cDeep, (t - 0.35) / 0.35);
+          } else {
+            tmpColor.lerpColors(cDeep, cExtreme, (t - 0.7) / 0.3);
+          }
+          col.setXYZ(i, tmpColor.r, tmpColor.g, tmpColor.b);
+        }
+
+        pos.needsUpdate = true;
+        col.needsUpdate = true;
+      }
+
+      // =========================================================================
+      // 6. ROCHE LIMIT RING VISUALIZATION
+      // =========================================================================
+      const rocheRingGeo = new THREE.RingGeometry(0.97, 1.03, 96);
+      rocheRingGeo.rotateX(-Math.PI / 2);
+      const rocheRingMat = new THREE.MeshBasicMaterial({
+        color: 0xf43f5e,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.65
+      });
+      const rocheRingMesh = new THREE.Mesh(rocheRingGeo, rocheRingMat);
+      scene.add(rocheRingMesh);
+
+      // =========================================================================
+      // 7. SIMULATION STATE, BODIES, PARTICLES & GALAXY CLOUDS
+      // =========================================================================
+      const BASE_G = 0.28;
+      const SOFTENING = 12;
+      const STAR_MASS_THRESHOLD = 420;
+      const BH_MASS_THRESHOLD = 1900;
+
+      const sim = {
+        paused: false,
+        timeScale: 1.0,
+        G: 1.0,
+        darkEnergy: 0.0,
+        drag: 0.0,
+        cScale: 1.0,
+        gridDepth: 1.0,
+        showTrails: true,
+        showVectors: false,
+        showLabels: true,
+        showRoche: true,
+        spawnMode: false,
+        currentPreset: 'solar'
+      };
+
+      let bodies = [];
+      let selectedBody = null;
+      let fxParticles = [];
+      let shockwaves = [];
+      let galaxyCloud = null; // Optional lightweight GPU Points for Spiral Galaxy & Galaxy Collision
+
+      // Discovery Banner Helper
+      const discoveryBanner = document.getElementById('discoveryBanner');
+      const discoveryTitle = document.getElementById('discoveryTitle');
+      const discoveryText = document.getElementById('discoveryText');
+
+      function showDiscovery(title, text) {
+        discoveryTitle.textContent = title;
+        discoveryText.textContent = text;
+        discoveryBanner.classList.remove('hidden');
+        discoveryBanner.classList.remove('banner-animate');
+        void discoveryBanner.offsetWidth;
+        discoveryBanner.classList.add('banner-animate');
+      }
+
+      // =========================================================================
+      // 8. CELESTIAL BODY FACTORY
+      // =========================================================================
+      let bodyIdCounter = 1;
+
+      function createBodyMesh(type, radius, textureKey, colorHex) {
+        const group = new THREE.Group();
+
+        if (type === 'blackhole') {
+          // Pitch-black Event Horizon
+          const core = new THREE.Mesh(
+            new THREE.SphereGeometry(radius, 32, 32),
+            new THREE.MeshBasicMaterial({ color: 0x000000 })
+          );
+          group.add(core);
+
+          // Glowing Accretion Disk
+          const diskGeo = new THREE.RingGeometry(radius * 1.35, radius * 3.2, 64);
+          diskGeo.rotateX(-Math.PI / 2.25);
+          const diskMat = new THREE.MeshBasicMaterial({
+            color: 0xf97316,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.78,
+            blending: THREE.AdditiveBlending
+          });
+          const disk = new THREE.Mesh(diskGeo, diskMat);
+          disk.name = 'accretionDisk';
+          group.add(disk);
+
+          // Inner hot white-violet ring
+          const innerDiskGeo = new THREE.RingGeometry(radius * 1.15, radius * 1.55, 64);
+          innerDiskGeo.rotateX(-Math.PI / 2.25);
+          const innerDisk = new THREE.Mesh(innerDiskGeo, new THREE.MeshBasicMaterial({
+            color: 0xc084fc,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending
+          }));
+          group.add(innerDisk);
+
+          // Lensing halo sprite
+          const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: Textures.glowSprite,
+            color: 0xa855f7,
+            transparent: true,
+            opacity: 0.55,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          }));
+          halo.scale.set(radius * 6, radius * 6, 1);
+          group.add(halo);
+
+          // Schwarzschild wireframe ring
+          const rsWire = new THREE.Mesh(
+            new THREE.SphereGeometry(radius * 1.12, 16, 16),
+            new THREE.MeshBasicMaterial({ color: 0xc084fc, wireframe: true, transparent: true, opacity: 0.22 })
+          );
+          group.add(rsWire);
+        } else if (type === 'pulsar') {
+          const core = new THREE.Mesh(
+            new THREE.SphereGeometry(radius, 24, 24),
+            new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+          );
+          group.add(core);
+
+          const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: Textures.glowSprite,
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.9,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          }));
+          glow.scale.set(radius * 7, radius * 7, 1);
+          group.add(glow);
+
+          // Twin Relativistic Energy Jets
+          const jetGroup = new THREE.Group();
+          jetGroup.name = 'pulsarJets';
+          const jetGeo = new THREE.ConeGeometry(radius * 0.9, radius * 16, 16, 1, true);
+          const jetMat = new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.55,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const jetTop = new THREE.Mesh(jetGeo, jetMat);
+          jetTop.position.y = radius * 8;
+          jetTop.rotation.x = Math.PI;
+          const jetBot = new THREE.Mesh(jetGeo, jetMat);
+          jetBot.position.y = -radius * 8;
+          jetGroup.add(jetTop, jetBot);
+          jetGroup.rotation.z = 0.45;
+          group.add(jetGroup);
+        } else if (type === 'star') {
+          const tex = textureKey === 'blueStar' ? Textures.blueStar : Textures.star;
+          const core = new THREE.Mesh(
+            new THREE.SphereGeometry(radius, 32, 32),
+            new THREE.MeshBasicMaterial({ map: tex })
+          );
+          group.add(core);
+
+          const corona = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: Textures.glowSprite,
+            color: colorHex || 0xfbbf24,
+            transparent: true,
+            opacity: 0.8,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          }));
+          corona.scale.set(radius * 5.2, radius * 5.2, 1);
+          group.add(corona);
+        } else {
+          const matOpts = textureKey && Textures[textureKey]
+            ? { map: Textures[textureKey], roughness: 0.75, metalness: 0.05 }
+            : { color: colorHex || 0x38bdf8, roughness: 0.6, metalness: 0.1 };
+          const sphere = new THREE.Mesh(
+            new THREE.SphereGeometry(radius, 28, 28),
+            new THREE.MeshStandardMaterial(matOpts)
+          );
+          group.add(sphere);
+
+          // Saturn's Rings
+          if (textureKey === 'saturn') {
+            const rGeo = new THREE.RingGeometry(radius * 1.4, radius * 2.55, 64);
+            rGeo.rotateX(-Math.PI / 2.4);
+            const rMat = new THREE.MeshBasicMaterial({
+              color: 0xe5c185,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: 0.62
+            });
+            group.add(new THREE.Mesh(rGeo, rMat));
+          }
+
+          // Space Probe glow
+          if (type === 'probe') {
+            const pGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+              map: Textures.glowSprite,
+              color: 0x34d399,
+              transparent: true,
+              opacity: 0.9,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            }));
+            pGlow.scale.set(radius * 5, radius * 5, 1);
+            group.add(pGlow);
+          }
+        }
+
+        return group;
+      }
+
+      function addBody(opts) {
+        const id = bodyIdCounter++;
+        const type = opts.type || 'planet';
+        const radius = opts.radius || 1.6;
+        const mass = opts.mass || 10;
+        const colorHex = opts.color || 0x38bdf8;
+        const mesh = createBodyMesh(type, radius, opts.textureKey, colorHex);
+        mesh.position.copy(opts.pos);
+        scene.add(mesh);
+
+        // 3D Orbital Trail
+        const maxTrail = opts.maxTrail || 140;
+        const trailPositions = new Float32Array(maxTrail * 3);
+        const trailGeo = new THREE.BufferGeometry();
+        trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+        trailGeo.setDrawRange(0, 0);
+        const trailMat = new THREE.LineBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.55
+        });
+        const trailLine = new THREE.Line(trailGeo, trailMat);
+        trailLine.frustumCulled = false;
+        trailLine.visible = sim.showTrails;
+        scene.add(trailLine);
+
+        // Velocity & Gravity Force Arrows
+        const velArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), opts.pos, 5, 0x38bdf8, 1.4, 0.9);
+        const forceArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), opts.pos, 5, 0xfbbf24, 1.4, 0.9);
+        velArrow.visible = sim.showVectors;
+        forceArrow.visible = sim.showVectors;
+        scene.add(velArrow, forceArrow);
+
+        // Floating HTML Label
+        const labelEl = document.createElement('div');
+        labelEl.className = 'body-label';
+        labelEl.textContent = opts.name || `Body ${id}`;
+        labelsLayer.appendChild(labelEl);
+
+        const body = {
+          id,
+          name: opts.name || `Body ${id}`,
+          type,
+          mass,
+          radius,
+          color: colorHex,
+          textureKey: opts.textureKey || null,
+          pos: opts.pos.clone(),
+          vel: opts.vel ? opts.vel.clone() : new THREE.Vector3(),
+          acc: new THREE.Vector3(),
+          mesh,
+          trailLine,
+          trailHistory: [],
+          maxTrail,
+          velArrow,
+          forceArrow,
+          labelEl,
+          realG: opts.realG ?? 9.81,
+          realEscape: opts.realEscape ?? 11.2,
+          temp: opts.temp || '15 °C',
+          fact: opts.fact || 'A celestial body governed by Newton’s gravity and Einstein’s curved spacetime.'
+        };
+
+        bodies.push(body);
+        return body;
+      }
+
+      function removeBody(body) {
+        const idx = bodies.indexOf(body);
+        if (idx === -1) return;
+        scene.remove(body.mesh);
+        scene.remove(body.trailLine);
+        scene.remove(body.velArrow);
+        scene.remove(body.forceArrow);
+        if (body.labelEl && body.labelEl.parentNode) body.labelEl.parentNode.removeChild(body.labelEl);
+        bodies.splice(idx, 1);
+
+        if (selectedBody === body) {
+          selectedBody = bodies[0] || null;
+          refreshBodyDropdown();
+          updateInspectorUI();
+        }
+        if (camState.followBody === body) camState.followBody = null;
+      }
+
+      function rebuildBodyMesh(body) {
+        scene.remove(body.mesh);
+        body.mesh = createBodyMesh(body.type, body.radius, body.textureKey, body.color);
+        body.mesh.position.copy(body.pos);
+        scene.add(body.mesh);
+      }
+
+      function clearScene() {
+        while (bodies.length > 0) removeBody(bodies[0]);
+        fxParticles.forEach(p => scene.remove(p.mesh));
+        fxParticles = [];
+        shockwaves.forEach(s => scene.remove(s.mesh));
+        shockwaves = [];
+        if (galaxyCloud) {
+          scene.remove(galaxyCloud.points);
+          galaxyCloud = null;
+        }
+        camState.followBody = null;
+      }
+
+      // =========================================================================
+      // 9. VISUAL FX: 3D EXPLOSIONS, SHOCKWAVES & ROCHE SHATTER
+      // =========================================================================
+      function spawnExplosion(pos, colorHex, count = 70, speed = 1.6) {
+        const geo = new THREE.BufferGeometry();
+        const positions = new Float32Array(count * 3);
+        const vels = [];
+        for (let i = 0; i < count; i++) {
+          positions[i * 3] = pos.x;
+          positions[i * 3 + 1] = pos.y;
+          positions[i * 3 + 2] = pos.z;
+          const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
+            .normalize()
+            .multiplyScalar((0.3 + Math.random() * 1.1) * speed);
+          vels.push(v);
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const mat = new THREE.PointsMaterial({
+          color: colorHex,
+          size: 2.2,
+          transparent: true,
+          opacity: 1,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const points = new THREE.Points(geo, mat);
+        scene.add(points);
+        fxParticles.push({ mesh: points, vels, life: 1.0, decay: 0.015 });
+      }
+
+      function spawnShockwave(pos, colorHex, maxScale = 90) {
+        const geo = new THREE.SphereGeometry(1, 24, 24);
+        const mat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.65,
+          wireframe: true,
+          blending: THREE.AdditiveBlending
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(pos);
+        scene.add(mesh);
+        shockwaves.push({ mesh, scale: 1, maxScale, opacity: 0.65 });
+      }
+
+      function shatterBodyIntoRing(body) {
+        if (!body) return;
+        const primary = getPrimaryBody(body);
+        const origin = body.pos.clone();
+        const baseVel = body.vel.clone();
+        const col = body.color;
+        const name = body.name;
+
+        spawnExplosion(origin, col, 90, 1.4);
+        spawnShockwave(origin, 0xf43f5e, 32);
+        AudioFX.shatter();
+
+        removeBody(body);
+
+        // Spawn orbiting glowing debris fragments
+        const fragCount = 10;
+        for (let i = 0; i < fragCount; i++) {
+          const ang = (i / fragCount) * Math.PI * 2;
+          const offset = new THREE.Vector3(Math.cos(ang) * 4, (Math.random() - 0.5) * 1.2, Math.sin(ang) * 4);
+          const vOffset = new THREE.Vector3(-Math.sin(ang) * 0.25, 0, Math.cos(ang) * 0.25);
+          addBody({
+            name: `${name} Shard`,
+            type: 'comet',
+            mass: 0.4,
+            radius: 0.45,
+            color: col,
+            pos: origin.clone().add(offset),
+            vel: baseVel.clone().add(vOffset),
+            maxTrail: 55,
+            realG: 0.2,
+            realEscape: 0.5,
+            temp: '-180 °C',
+            fact: `A tidal fragment torn from ${name} after crossing the Roche Limit.`
+          });
+        }
+
+        refreshBodyDropdown();
+        showDiscovery(
+          'Roche Limit Tidal Shredding!',
+          `${name} was ripped apart by differential tidal gravity! The near side felt a stronger pull than the far side, transforming it into an orbiting debris ring — just like how Saturn's rings formed.`
+        );
       }
 
       function triggerSupernova() {
         if (bodies.length === 0) return;
+        const star = bodies.reduce((a, b) => (b.mass > a.mass ? b : a), bodies[0]);
+        const pos = star.pos.clone();
 
-        // Blast outward from the heaviest body (or screen center)
-        let origin = bodies.reduce((best, b) => (b.mass > best.mass ? b : best), bodies[0]);
-        const ox = origin.x;
-        const oy = origin.y;
+        AudioFX.supernova();
+        spawnExplosion(pos, 0xfde047, 160, 2.8);
+        spawnExplosion(pos, 0xfb7185, 120, 2.2);
+        spawnShockwave(pos, 0xfb7185, 130);
+        spawnShockwave(pos, 0xfde047, 85);
 
-        AudioFX.playSupernova();
-        shakeIntensity = 18;
-        spawnShockwave(ox, oy, "#fb7185", Math.max(width, height) * 0.65);
-        spawnShockwave(ox, oy, "#fde047", Math.max(width, height) * 0.4);
-        spawnSparks(ox, oy, "#fde047", 55, 2.8);
-        spawnSparks(ox, oy, "#fb7185", 45, 2.2);
-
-        bodies.forEach((b) => {
-          if (b === origin && bodies.length > 1) return;
-          const dx = b.x - ox;
-          const dy = b.y - oy;
-          const dist = Math.hypot(dx, dy) || 1;
-          const impulse = Math.max(4, Math.min(18, 950 / (dist + 40)));
-          b.vx += (dx / dist) * impulse;
-          b.vy += (dy / dist) * impulse;
+        // Blast nearby bodies outward
+        bodies.forEach(b => {
+          if (b === star) return;
+          const dir = b.pos.clone().sub(pos);
+          const dist = Math.max(8, dir.length());
+          dir.normalize();
+          b.vel.addScaledVector(dir, Math.min(3.5, 45 / dist));
         });
 
-        // Shatter the central star/blackhole into bright fragments
-        if (origin.mass > 100) {
-          bodies = bodies.filter((b) => b !== origin);
-          for (let i = 0; i < 12; i++) {
-            if (bodies.length >= MAX_BODIES) break;
-            const a = (i / 12) * Math.PI * 2 + Math.random() * 0.2;
-            const spd = 2.8 + Math.random() * 3.8;
-            bodies.push(createBody({
-              x: ox + Math.cos(a) * 14,
-              y: oy + Math.sin(a) * 14,
-              vx: Math.cos(a) * spd,
-              vy: Math.sin(a) * spd,
-              type: i % 3 === 0 ? "planet" : "comet",
-              color: i % 2 === 0 ? "#fde047" : "#fb7185"
-            }));
-          }
+        // Transform core into Pulsar or Black Hole
+        if (star.mass >= 1200) {
+          star.type = 'blackhole';
+          star.name = `${star.name} (Black Hole)`;
+          star.radius = 4.2;
+          star.color = 0xc084fc;
+          star.fact = 'Born from the core collapse of a massive Supernova. Not even light can escape its event horizon.';
+        } else {
+          star.type = 'pulsar';
+          star.name = `${star.name} (Pulsar)`;
+          star.radius = 2.4;
+          star.color = 0x38bdf8;
+          star.fact = 'A rapidly spinning Neutron Star left behind by a Supernova, firing twin relativistic radiation jets.';
         }
+        rebuildBodyMesh(star);
+        refreshBodyDropdown();
+        updateInspectorUI();
+
+        showDiscovery(
+          'Core-Collapse Supernova Detonated!',
+          `The star exhausted its nuclear fuel and exploded with the brightness of an entire galaxy, blasting nearby planets outward while its dense core collapsed into a ${star.type === 'blackhole' ? 'Black Hole' : 'spinning Pulsar'}.`
+        );
       }
 
-      // --- Physics Step ---
-      function updatePhysics(dt) {
+      // =========================================================================
+      // 10. 6 GALAXY ACTIVITIES & COSMIC SCENARIO PRESETS
+      // =========================================================================
+      function getCircularSpeed(centralMass, r) {
+        return Math.sqrt((BASE_G * sim.G * centralMass) / Math.sqrt(r * r + SOFTENING));
+      }
+
+      function createGalaxyParticles(centers, countPerGalaxy, colors) {
+        const total = centers.length * countPerGalaxy;
+        const positions = new Float32Array(total * 3);
+        const colArr = new Float32Array(total * 3);
+        const particles = [];
+
+        let idx = 0;
+        centers.forEach((center, gIdx) => {
+          const baseColor = new THREE.Color(colors[gIdx % colors.length]);
+          const coreColor = new THREE.Color(0xfef08a);
+
+          for (let i = 0; i < countPerGalaxy; i++) {
+            const arm = i % 2;
+            const frac = Math.pow(Math.random(), 0.72);
+            const r = 10 + frac * 72;
+            const angle = frac * Math.PI * 3.4 + arm * Math.PI + (Math.random() - 0.5) * 0.45;
+            const y = (Math.random() - 0.5) * (6 * (1 - frac * 0.7));
+
+            const p = new THREE.Vector3(
+              center.pos.x + Math.cos(angle) * r,
+              center.pos.y + y,
+              center.pos.z + Math.sin(angle) * r
+            );
+
+            const speed = Math.sqrt((BASE_G * center.mass) / Math.sqrt(r * r + SOFTENING));
+            const v = new THREE.Vector3(
+              center.vel.x - Math.sin(angle) * speed,
+              center.vel.y,
+              center.vel.z + Math.cos(angle) * speed
+            );
+
+            positions[idx * 3] = p.x;
+            positions[idx * 3 + 1] = p.y;
+            positions[idx * 3 + 2] = p.z;
+
+            const c = coreColor.clone().lerp(baseColor, Math.min(1, frac * 1.25));
+            colArr[idx * 3] = c.r;
+            colArr[idx * 3 + 1] = c.g;
+            colArr[idx * 3 + 2] = c.b;
+
+            particles.push({ pos: p, vel: v });
+            idx++;
+          }
+        });
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+        const mat = new THREE.PointsMaterial({
+          size: 2.3,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.88,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const points = new THREE.Points(geo, mat);
+        scene.add(points);
+        galaxyCloud = { points, particles };
+      }
+
+      function loadPreset(name) {
+        clearScene();
+        sim.currentPreset = name;
+        sim.G = 1.0;
+        sim.darkEnergy = 0.0;
+        sim.drag = 0.0;
+        sim.timeScale = 1.0;
+        syncForceSliders();
+
+        document.querySelectorAll('.preset-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.preset === name);
+        });
+
+        if (name === 'solar') {
+          const sunMass = 1200;
+          const sun = addBody({
+            name: 'Sun', type: 'star', mass: sunMass, radius: 6.2, color: 0xfbbf24, textureKey: 'star',
+            pos: new THREE.Vector3(0, 0, 0), vel: new THREE.Vector3(0, 0, 0),
+            realG: 274, realEscape: 617.5, temp: '5,500 °C',
+            fact: 'Contains 99.86% of the Solar System’s mass, fusing 600 million tons of hydrogen every second.'
+          });
+
+          const planets = [
+            { name: 'Mercury', r: 18, rad: 0.9, m: 2, tex: 'mercury', col: 0x94a3b8, g: 3.7, esc: 4.3, t: '167 °C', fact: 'The fastest planet, zipping around the Sun in just 88 Earth days.' },
+            { name: 'Venus', r: 27, rad: 1.4, m: 7, tex: 'venus', col: 0xf59e0b, g: 8.87, esc: 10.4, t: '464 °C', fact: 'A runaway greenhouse effect makes Venus hotter than Mercury.' },
+            { name: 'Earth', r: 38, rad: 1.6, m: 10, tex: 'earth', col: 0x38bdf8, g: 9.81, esc: 11.2, t: '15 °C', fact: 'Our home world — the only known planet with liquid oceans and life.' },
+            { name: 'Mars', r: 50, rad: 1.2, m: 4, tex: 'mars', col: 0xea580c, g: 3.71, esc: 5.0, t: '-65 °C', fact: 'Home to Olympus Mons, a volcano three times taller than Mount Everest.' },
+            { name: 'Jupiter', r: 70, rad: 3.6, m: 85, tex: 'jupiter', col: 0xd97706, g: 24.79, esc: 59.5, t: '-110 °C', fact: 'So massive its gravity shields Earth from many incoming comets.' },
+            { name: 'Saturn', r: 94, rad: 3.0, m: 60, tex: 'saturn', col: 0xfde68a, g: 10.44, esc: 35.5, t: '-140 °C', fact: 'Its dazzling rings are made of billions of ice and rock particles.' },
+            { name: 'Neptune', r: 118, rad: 2.3, m: 32, tex: 'neptune', col: 0x3b82f6, g: 11.15, esc: 23.5, t: '-200 °C', fact: 'Supersonic winds on Neptune blow at over 2,000 km/h.' }
+          ];
+
+          let earthBody = null;
+          planets.forEach((p, i) => {
+            const ang = i * 1.15;
+            const v = getCircularSpeed(sunMass, p.r);
+            const b = addBody({
+              name: p.name, type: 'planet', mass: p.m, radius: p.rad, color: p.col, textureKey: p.tex,
+              pos: new THREE.Vector3(Math.cos(ang) * p.r, 0, Math.sin(ang) * p.r),
+              vel: new THREE.Vector3(-Math.sin(ang) * v, 0, Math.cos(ang) * v),
+              realG: p.g, realEscape: p.esc, temp: p.t, fact: p.fact
+            });
+            if (p.name === 'Earth') earthBody = b;
+          });
+
+          // Orbiting Moon around Earth
+          if (earthBody) {
+            const moonDist = 4.2;
+            const moonV = Math.sqrt((BASE_G * earthBody.mass) / moonDist);
+            addBody({
+              name: 'Moon', type: 'planet', mass: 0.6, radius: 0.5, color: 0xcbd5e1, textureKey: 'moon',
+              pos: earthBody.pos.clone().add(new THREE.Vector3(moonDist, 0.3, 0)),
+              vel: earthBody.vel.clone().add(new THREE.Vector3(0, 0, moonV)),
+              maxTrail: 60, realG: 1.62, realEscape: 2.38, temp: '-20 °C',
+              fact: 'The Moon’s gravity drives Earth’s ocean tides and stabilizes our axial tilt.'
+            });
+          }
+
+          selectedBody = earthBody || sun;
+          camState.goalRadius = 140;
+          camState.goalPhi = 1.02;
+          camState.goalTarget.set(0, 0, 0);
+          showDiscovery('Solar System 3D Loaded', 'All planets orbit the Sun along curved spacetime. Try clicking Earth, opening the Formulas Lab, or turning Gravity (G) to 0 to test Newton’s First Law!');
+        } else if (name === 'galaxy') {
+          const bhMass = 2400;
+          const bh = addBody({
+            name: 'Sagittarius A*', type: 'blackhole', mass: bhMass, radius: 5.2, color: 0xc084fc,
+            pos: new THREE.Vector3(0, 0, 0), vel: new THREE.Vector3(0, 0, 0),
+            realG: 999999, realEscape: 299792, temp: '10,000,000 °C (Disk)',
+            fact: 'A supermassive Black Hole anchoring the swirling spiral arms of the galaxy.'
+          });
+
+          // A few bright interactive giant stars
+          for (let i = 0; i < 6; i++) {
+            const r = 24 + i * 11;
+            const ang = i * 1.1;
+            const v = getCircularSpeed(bhMass, r);
+            addBody({
+              name: `Blue Giant ${i + 1}`, type: 'star', mass: 18, radius: 1.5, color: 0x38bdf8, textureKey: 'blueStar',
+              pos: new THREE.Vector3(Math.cos(ang) * r, 0, Math.sin(ang) * r),
+              vel: new THREE.Vector3(-Math.sin(ang) * v, 0, Math.cos(ang) * v),
+              realG: 180, realEscape: 450, temp: '25,000 °C',
+              fact: 'Luminous young stars tracing the spiral density waves of the galaxy.'
+            });
+          }
+
+          createGalaxyParticles([bh], 550, [0x38bdf8]);
+          selectedBody = bh;
+          camState.goalRadius = 155;
+          camState.goalPhi = 0.85;
+          camState.goalTarget.set(0, 0, 0);
+          showDiscovery('Spiral Galaxy Simulation', 'Over 550 glowing stars swirl around a central Supermassive Black Hole. Increase Dark Energy (Λ) in the right panel to watch the universe expand the galaxy apart!');
+        } else if (name === 'collision') {
+          const m = 1800;
+          const g1 = addBody({
+            name: 'Milky Way Core', type: 'blackhole', mass: m, radius: 4.5, color: 0x38bdf8,
+            pos: new THREE.Vector3(-62, 0, -24), vel: new THREE.Vector3(1.15, 0, 0.45),
+            realG: 999999, realEscape: 299792, temp: 'Accretion Core',
+            fact: 'Supermassive core of Galaxy A approaching on a gravitational merger trajectory.'
+          });
+          const g2 = addBody({
+            name: 'Andromeda Core', type: 'blackhole', mass: m, radius: 4.5, color: 0xf472b6,
+            pos: new THREE.Vector3(62, 4, 24), vel: new THREE.Vector3(-1.15, 0, -0.45),
+            realG: 999999, realEscape: 299792, temp: 'Accretion Core',
+            fact: 'In 4.5 billion years, Andromeda and the Milky Way will merge just like this!'
+          });
+
+          createGalaxyParticles([g1, g2], 320, [0x38bdf8, 0xf472b6]);
+          selectedBody = g1;
+          camState.goalRadius = 210;
+          camState.goalPhi = 0.82;
+          camState.goalTarget.set(0, 0, 0);
+          showDiscovery('Galaxy Collision in Progress!', 'Watch two luminous spiral galaxies interact gravitationally. Their mutual gravity stretches star streams into dramatic tidal tails before merging into a giant elliptical galaxy.');
+        } else if (name === 'binary') {
+          const starM = 950;
+          const sep = 22;
+          const vStar = Math.sqrt((BASE_G * starM) / (4 * sep));
+          const s1 = addBody({
+            name: 'Alpha Star', type: 'star', mass: starM, radius: 4.6, color: 0xfbbf24, textureKey: 'star',
+            pos: new THREE.Vector3(-sep, 0, 0), vel: new THREE.Vector3(0, 0, -vStar),
+            realG: 260, realEscape: 600, temp: '5,800 °C',
+            fact: 'Over half of all stars in our galaxy exist in binary or multiple star systems.'
+          });
+          addBody({
+            name: 'Beta Blue Star', type: 'star', mass: starM, radius: 4.0, color: 0x38bdf8, textureKey: 'blueStar',
+            pos: new THREE.Vector3(sep, 0, 0), vel: new THREE.Vector3(0, 0, vStar),
+            realG: 310, realEscape: 720, temp: '18,000 °C',
+            fact: 'A hot blue star locked in a gravitational waltz with its companion.'
+          });
+
+          // Spinning Pulsar in outer orbit
+          const pDist = 66;
+          const pVel = getCircularSpeed(starM * 2, pDist);
+          const pulsar = addBody({
+            name: 'Vela Pulsar', type: 'pulsar', mass: 120, radius: 2.2, color: 0x38bdf8,
+            pos: new THREE.Vector3(0, 2, pDist), vel: new THREE.Vector3(-pVel, 0, 0),
+            realG: 100000000, realEscape: 150000, temp: '600,000 °C',
+            fact: 'A magnetized Neutron Star spinning rapidly and sweeping twin relativistic energy jets across space.'
+          });
+
+          // Circumbinary Exoplanet
+          const exoDist = 92;
+          const exoVel = getCircularSpeed(starM * 2, exoDist);
+          addBody({
+            name: 'Tatooine Exoplanet', type: 'planet', mass: 12, radius: 2.0, color: 0xf59e0b, textureKey: 'mars',
+            pos: new THREE.Vector3(exoDist, 0, 0), vel: new THREE.Vector3(0, 0, exoVel),
+            realG: 11.2, realEscape: 13.4, temp: '42 °C',
+            fact: 'A circumbinary planet with two suns rising and setting in its sky.'
+          });
+
+          selectedBody = pulsar;
+          camState.goalRadius = 145;
+          camState.goalPhi = 0.95;
+          camState.goalTarget.set(0, 0, 0);
+          showDiscovery('Binary Stars & Spinning Pulsar', 'Two massive stars orbit their shared center of mass while a magnetized Pulsar fires twin relativistic jets. Try hitting Supernova!');
+        } else if (name === 'blackhole') {
+          const bhMass = 2500;
+          const bh = addBody({
+            name: 'Gargantua', type: 'blackhole', mass: bhMass, radius: 5.5, color: 0xc084fc,
+            pos: new THREE.Vector3(0, 0, 0), vel: new THREE.Vector3(0, 0, 0),
+            realG: 9999999, realEscape: 299792, temp: 'Relativistic Plasma',
+            fact: 'Its gravity is so extreme that spacetime plunges into a deep funnel and time slows dramatically near its horizon.'
+          });
+
+          const planets = [
+            { name: 'Miller’s World', r: 28, rad: 1.7, m: 12, tex: 'neptune', col: 0x38bdf8, fact: 'Orbits perilously close to the Black Hole where gravitational time dilation is extreme.' },
+            { name: 'Doomed Moon', r: 21, rad: 1.1, m: 3, tex: 'moon', col: 0xf43f5e, fact: 'Hovering right outside the Roche Limit — push it inward to watch tidal forces shred it!' },
+            { name: 'Accretion Star', r: 56, rad: 3.4, m: 140, tex: 'star', col: 0xfbbf24, fact: 'A companion star whipping around the Black Hole.' }
+          ];
+          planets.forEach((p, idx) => {
+            const ang = idx * 2.1;
+            const v = getCircularSpeed(bhMass, p.r);
+            addBody({
+              name: p.name, type: p.tex === 'star' ? 'star' : 'planet', mass: p.m, radius: p.rad,
+              color: p.col, textureKey: p.tex,
+              pos: new THREE.Vector3(Math.cos(ang) * p.r, 0, Math.sin(ang) * p.r),
+              vel: new THREE.Vector3(-Math.sin(ang) * v, 0, Math.cos(ang) * v),
+              realG: 12.8, realEscape: 14.5, temp: '30 °C', fact: p.fact
+            });
+          });
+
+          selectedBody = bodies[2]; // Doomed Moon
+          camState.goalRadius = 115;
+          camState.goalPhi = 0.92;
+          camState.goalTarget.set(0, 0, 0);
+          showDiscovery('Black Hole & Roche Limit Lab', 'Open the Einstein tab to measure Gravitational Time Dilation, or open the Roche tab and click "Push Selected Inside Roche Limit" to watch tidal shredding!');
+        } else if (name === 'earthmoon') {
+          const earthMass = 650;
+          const earth = addBody({
+            name: 'Earth', type: 'planet', mass: earthMass, radius: 6.0, color: 0x38bdf8, textureKey: 'earth',
+            pos: new THREE.Vector3(0, 0, 0), vel: new THREE.Vector3(0, 0, 0),
+            realG: 9.81, realEscape: 11.2, temp: '15 °C',
+            fact: 'Modify Earth’s Mass or Radius on the right to see how surface gravity and your weight change in real time!'
+          });
+
+          const moonDist = 42;
+          const moonV = getCircularSpeed(earthMass, moonDist);
+          addBody({
+            name: 'Moon', type: 'planet', mass: 12, radius: 1.8, color: 0xcbd5e1, textureKey: 'moon',
+            pos: new THREE.Vector3(moonDist, 0, 0), vel: new THREE.Vector3(0, 0, moonV),
+            realG: 1.62, realEscape: 2.38, temp: '-20 °C',
+            fact: 'Orbits Earth at 1.02 km/s. If Earth’s mass doubles, the Moon plunges into a tight elliptical orbit.'
+          });
+
+          const issDist = 14;
+          const issV = getCircularSpeed(earthMass, issDist);
+          addBody({
+            name: 'Space Station', type: 'probe', mass: 0.2, radius: 0.7, color: 0x34d399,
+            pos: new THREE.Vector3(0, 1, -issDist), vel: new THREE.Vector3(issV, 0, 0),
+            realG: 0.0, realEscape: 0.01, temp: '21 °C (Cabin)',
+            fact: 'Orbits Earth in free-fall! Try launching probes from the Escape Velocity tab at 50%, 71%, 90%, and 115%.'
+          });
+
+          selectedBody = earth;
+          camState.goalRadius = 78;
+          camState.goalPhi = 1.0;
+          camState.goalTarget.set(0, 0, 0);
+          showDiscovery('Earth & Moon Gravity Lab', 'Perfect for testing Escape Velocity! Open the Escape tab on the left to launch Space Probes from Earth at different speeds, or change Earth’s mass on the right.');
+        }
+
+        refreshBodyDropdown();
+        updateInspectorUI();
+      }
+
+      // =========================================================================
+      // 11. N-BODY PHYSICS ENGINE (GRAVITY, DARK ENERGY, DRAG, MERGERS, ROCHE)
+      // =========================================================================
+      function getPrimaryBody(excludeBody = null) {
+        let best = null;
+        for (let i = 0; i < bodies.length; i++) {
+          if (bodies[i] === excludeBody) continue;
+          if (!best || bodies[i].mass > best.mass) best = bodies[i];
+        }
+        return best;
+      }
+
+      function stepPhysics(dt) {
+        const effDt = dt * sim.timeScale;
+        if (Math.abs(effDt) < 0.0001) return;
+
+        const G_eff = BASE_G * sim.G;
         const n = bodies.length;
 
-        // Pairwise gravity
+        // Reset accelerations
+        for (let i = 0; i < n; i++) bodies[i].acc.set(0, 0, 0);
+
+        // Pairwise Newtonian Gravity
         for (let i = 0; i < n; i++) {
           const a = bodies[i];
           for (let j = i + 1; j < n; j++) {
             const b = bodies[j];
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
-            const distSq = dx * dx + dy * dy + SOFTENING;
+            const dx = b.pos.x - a.pos.x;
+            const dy = b.pos.y - a.pos.y;
+            const dz = b.pos.z - a.pos.z;
+            const distSq = dx * dx + dy * dy + dz * dz + SOFTENING;
             const dist = Math.sqrt(distSq);
-            const force = (G * a.mass * b.mass) / distSq;
-            const fx = (force * dx) / dist;
-            const fy = (force * dy) / dist;
+            const forceMag = (G_eff * a.mass * b.mass) / distSq;
 
-            a.vx += (fx / a.mass) * dt;
-            a.vy += (fy / a.mass) * dt;
-            b.vx -= (fx / b.mass) * dt;
-            b.vy -= (fy / b.mass) * dt;
+            const fx = (forceMag * dx) / dist;
+            const fy = (forceMag * dy) / dist;
+            const fz = (forceMag * dz) / dist;
+
+            a.acc.x += fx / a.mass;
+            a.acc.y += fy / a.mass;
+            a.acc.z += fz / a.mass;
+
+            b.acc.x -= fx / b.mass;
+            b.acc.y -= fy / b.mass;
+            b.acc.z -= fz / b.mass;
           }
         }
 
-        // Integrate positions & record trails
+        // Dark Energy (outward cosmological acceleration) & Cosmic Dust Drag
         for (let i = 0; i < n; i++) {
           const b = bodies[i];
-          b.x += b.vx * dt;
-          b.y += b.vy * dt;
+          if (sim.darkEnergy > 0) {
+            b.acc.addScaledVector(b.pos, sim.darkEnergy * 0.0012);
+          }
+          b.vel.addScaledVector(b.acc, effDt);
 
-          b.trail.push({ x: b.x, y: b.y });
-          if (b.trail.length > b.maxTrail) b.trail.shift();
-        }
+          if (sim.drag > 0) {
+            const damp = Math.max(0.85, 1 - sim.drag * 0.012 * Math.abs(effDt));
+            b.vel.multiplyScalar(damp);
+          }
 
-        // Collisions & mergers
-        const removed = new Set();
-        for (let i = 0; i < n; i++) {
-          if (removed.has(i)) continue;
-          for (let j = i + 1; j < n; j++) {
-            if (removed.has(j)) continue;
-            const a = bodies[i];
-            const b = bodies[j];
-            const dist = Math.hypot(b.x - a.x, b.y - a.y);
+          b.pos.addScaledVector(b.vel, effDt);
+          b.mesh.position.copy(b.pos);
 
-            if (dist < (a.radius + b.radius) * 0.85) {
-              const keepA = a.mass >= b.mass;
-              const survivor = keepA ? a : b;
-              const absorbed = keepA ? b : a;
-              const removedIdx = keepA ? j : i;
+          // Spin planets & pulsar jets
+          b.mesh.rotation.y += 0.008 * effDt;
+          const jets = b.mesh.getObjectByName('pulsarJets');
+          if (jets) jets.rotation.y += 0.18 * effDt;
+          const disk = b.mesh.getObjectByName('accretionDisk');
+          if (disk) disk.rotation.z += 0.03 * effDt;
 
-              const totalMass = survivor.mass + absorbed.mass;
-              survivor.vx = (survivor.vx * survivor.mass + absorbed.vx * absorbed.mass) / totalMass;
-              survivor.vy = (survivor.vy * survivor.mass + absorbed.vy * absorbed.mass) / totalMass;
-              survivor.mass = Math.min(8000, survivor.mass + absorbed.mass * 0.85);
+          // Update trail
+          b.trailHistory.push(b.pos.x, b.pos.y, b.pos.z);
+          if (b.trailHistory.length > b.maxTrail * 3) {
+            b.trailHistory.splice(0, 3);
+          }
+          const tAttr = b.trailLine.geometry.attributes.position;
+          for (let k = 0; k < b.trailHistory.length; k++) {
+            tAttr.array[k] = b.trailHistory[k];
+          }
+          tAttr.needsUpdate = true;
+          b.trailLine.geometry.setDrawRange(0, b.trailHistory.length / 3);
 
-              // Collapse into a black hole if mass crosses critical threshold
-              if (survivor.type !== "blackhole" && survivor.mass >= BLACKHOLE_THRESHOLD) {
-                survivor.type = "blackhole";
-                survivor.color = "#c084fc";
-                spawnShockwave(survivor.x, survivor.y, "#c084fc", 170);
-                shakeIntensity = Math.max(shakeIntensity, 10);
-              }
-
-              survivor.radius = computeRadius(survivor.mass, survivor.type);
-
-              spawnSparks(absorbed.x, absorbed.y, absorbed.color, 16, 1.2);
-              spawnShockwave(absorbed.x, absorbed.y, absorbed.color, Math.min(120, 32 + absorbed.radius * 3));
-              AudioFX.playCollision(absorbed.mass);
-              shakeIntensity = Math.min(14, shakeIntensity + Math.min(5, absorbed.radius * 0.25));
-
-              removed.add(removedIdx);
-              if (!keepA) break;
+          // Update Force & Velocity Vectors
+          if (sim.showVectors) {
+            const vLen = b.vel.length();
+            if (vLen > 0.01) {
+              b.velArrow.position.copy(b.pos);
+              b.velArrow.setDirection(b.vel.clone().normalize());
+              b.velArrow.setLength(Math.min(18, vLen * 3.5 + 2), 1.4, 0.9);
+            }
+            const aLen = b.acc.length();
+            if (aLen > 0.0005) {
+              b.forceArrow.position.copy(b.pos);
+              b.forceArrow.setDirection(b.acc.clone().normalize());
+              b.forceArrow.setLength(Math.min(18, aLen * 35 + 2), 1.4, 0.9);
             }
           }
         }
 
-        // Clean up merged or far-away bodies
-        if (removed.size > 0 || bodies.length > 0) {
-          const margin = 2200;
-          bodies = bodies.filter((b, idx) => {
-            if (removed.has(idx)) return false;
-            return b.x > -margin && b.x < width + margin && b.y > -margin && b.y < height + margin;
-          });
+        // Update Galaxy Particle Cloud (if in Spiral Galaxy or Galaxy Collision preset)
+        if (galaxyCloud) {
+          const pts = galaxyCloud.particles;
+          const posAttr = galaxyCloud.points.geometry.attributes.position;
+          const attractors = bodies.filter(b => b.mass >= 200);
+
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            let ax = 0, ay = 0, az = 0;
+            for (let j = 0; j < attractors.length; j++) {
+              const att = attractors[j];
+              const dx = att.pos.x - p.pos.x;
+              const dy = att.pos.y - p.pos.y;
+              const dz = att.pos.z - p.pos.z;
+              const dSq = dx * dx + dy * dy + dz * dz + SOFTENING * 2;
+              const d = Math.sqrt(dSq);
+              const accMag = (G_eff * att.mass) / dSq;
+              ax += (accMag * dx) / d;
+              ay += (accMag * dy) / d;
+              az += (accMag * dz) / d;
+            }
+            if (sim.darkEnergy > 0) {
+              ax += p.pos.x * sim.darkEnergy * 0.0012;
+              ay += p.pos.y * sim.darkEnergy * 0.0012;
+              az += p.pos.z * sim.darkEnergy * 0.0012;
+            }
+            p.vel.x += ax * effDt;
+            p.vel.y += ay * effDt;
+            p.vel.z += az * effDt;
+            if (sim.drag > 0) p.vel.multiplyScalar(Math.max(0.85, 1 - sim.drag * 0.01 * Math.abs(effDt)));
+
+            p.pos.x += p.vel.x * effDt;
+            p.pos.y += p.vel.y * effDt;
+            p.pos.z += p.vel.z * effDt;
+
+            posAttr.array[i * 3] = p.pos.x;
+            posAttr.array[i * 3 + 1] = p.pos.y;
+            posAttr.array[i * 3 + 2] = p.pos.z;
+          }
+          posAttr.needsUpdate = true;
+        }
+
+        // Collisions & Mergers + Roche Limit Shredding
+        const primary = getPrimaryBody();
+        if (primary) {
+          sunPointLight.position.copy(primary.pos);
+          const rocheR = primary.radius * 2.44;
+          rocheRingMesh.visible = sim.showRoche && primary.mass >= 200;
+          rocheRingMesh.position.copy(primary.pos);
+          rocheRingMesh.scale.set(rocheR, rocheR, rocheR);
+        } else {
+          rocheRingMesh.visible = false;
+        }
+
+        for (let i = bodies.length - 1; i >= 0; i--) {
+          const a = bodies[i];
+          if (!a) continue;
+
+          // Check Roche Limit shredding for smaller planets/moons
+          if (sim.showRoche && primary && a !== primary && a.type === 'planet' && a.mass < primary.mass * 0.04) {
+            const distToP = a.pos.distanceTo(primary.pos);
+            if (distToP < primary.radius * 2.35 && distToP > primary.radius + a.radius) {
+              shatterBodyIntoRing(a);
+              continue;
+            }
+          }
+
+          for (let j = i - 1; j >= 0; j--) {
+            const b = bodies[j];
+            if (!b) continue;
+            const dist = a.pos.distanceTo(b.pos);
+            if (dist < (a.radius + b.radius) * 0.85) {
+              const survivor = a.mass >= b.mass ? a : b;
+              const absorbed = a.mass >= b.mass ? b : a;
+              const totalM = survivor.mass + absorbed.mass;
+              survivor.vel.multiplyScalar(survivor.mass).addScaledVector(absorbed.vel, absorbed.mass).divideScalar(totalM);
+              survivor.mass = Math.min(4000, survivor.mass + absorbed.mass * 0.9);
+              survivor.radius = Math.min(11, Math.cbrt(Math.pow(survivor.radius, 3) + Math.pow(absorbed.radius, 3) * 0.5));
+
+              spawnExplosion(absorbed.pos, absorbed.color, 45, 1.2);
+              AudioFX.collision();
+              removeBody(absorbed);
+              checkMassEvolution(survivor);
+              refreshBodyDropdown();
+              break;
+            }
+          }
         }
       }
 
-      function updateEffects() {
-        for (let i = sparks.length - 1; i >= 0; i--) {
-          const s = sparks[i];
-          s.x += s.vx;
-          s.y += s.vy;
-          s.vx *= 0.985;
-          s.vy *= 0.985;
-          s.life -= s.decay;
-          if (s.life <= 0) sparks.splice(i, 1);
+      function checkMassEvolution(body) {
+        if (body.type !== 'blackhole' && body.mass >= BH_MASS_THRESHOLD) {
+          body.type = 'blackhole';
+          body.color = 0xc084fc;
+          body.radius = Math.max(4.0, body.radius * 0.75);
+          rebuildBodyMesh(body);
+          spawnShockwave(body.pos, 0xc084fc, 55);
+          AudioFX.blackhole();
+          showDiscovery(
+            'Gravitational Collapse into Black Hole!',
+            `${body.name} exceeded its critical mass limit! Gravity overwhelmed all internal pressure, crushing it inside its Schwarzschild radius to form a Black Hole.`
+          );
+        } else if (body.type === 'planet' && body.mass >= STAR_MASS_THRESHOLD) {
+          body.type = 'star';
+          body.textureKey = 'star';
+          body.color = 0xfbbf24;
+          body.radius = Math.max(3.8, body.radius * 1.25);
+          rebuildBodyMesh(body);
+          spawnShockwave(body.pos, 0xfbbf24, 42);
+          AudioFX.launch();
+          showDiscovery(
+            'Nuclear Fusion Ignited — A Star Is Born!',
+            `By increasing ${body.name}’s mass past the ignition threshold, its core temperature and pressure sparked hydrogen fusion, turning the planet into a glowing Star!`
+          );
+        }
+      }
+
+      function updateFX() {
+        for (let i = fxParticles.length - 1; i >= 0; i--) {
+          const p = fxParticles[i];
+          const pos = p.mesh.geometry.attributes.position;
+          for (let k = 0; k < p.vels.length; k++) {
+            pos.array[k * 3] += p.vels[k].x;
+            pos.array[k * 3 + 1] += p.vels[k].y;
+            pos.array[k * 3 + 2] += p.vels[k].z;
+            p.vels[k].multiplyScalar(0.98);
+          }
+          pos.needsUpdate = true;
+          p.life -= p.decay;
+          p.mesh.material.opacity = Math.max(0, p.life);
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            fxParticles.splice(i, 1);
+          }
         }
 
         for (let i = shockwaves.length - 1; i >= 0; i--) {
-          const w = shockwaves[i];
-          w.radius += (w.maxRadius - w.radius) * 0.1 + 1.5;
-          w.alpha -= 0.025;
-          if (w.alpha <= 0) shockwaves.splice(i, 1);
-        }
-
-        if (shakeIntensity > 0.1) {
-          shakeIntensity *= 0.88;
-        } else {
-          shakeIntensity = 0;
+          const s = shockwaves[i];
+          s.scale += (s.maxScale - s.scale) * 0.08 + 0.6;
+          s.mesh.scale.set(s.scale, s.scale, s.scale);
+          s.opacity -= 0.014;
+          s.mesh.material.opacity = Math.max(0, s.opacity);
+          if (s.opacity <= 0) {
+            scene.remove(s.mesh);
+            shockwaves.splice(i, 1);
+          }
         }
       }
 
-      // --- Real-Time Trajectory Preview ---
-      function drawTrajectoryPreview() {
-        if (!dragging) return;
+      // =========================================================================
+      // 12. 2D PROJECTED LABELS & LIVE FORMULAS / INSPECTOR READOUTS
+      // =========================================================================
+      const projVec = new THREE.Vector3();
 
-        const vx = (dragCurrent.x - dragStart.x) * LAUNCH_SCALE;
-        const vy = (dragCurrent.y - dragStart.y) * LAUNCH_SCALE;
-        const cfg = BODY_CONFIG[selectedType];
-
-        // Predict 70 steps ahead against current gravitational field
-        let px = dragStart.x;
-        let py = dragStart.y;
-        let pvx = vx;
-        let pvy = vy;
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-
-        for (let step = 0; step < 70; step++) {
-          for (let i = 0; i < bodies.length; i++) {
-            const b = bodies[i];
-            const dx = b.x - px;
-            const dy = b.y - py;
-            const distSq = dx * dx + dy * dy + SOFTENING;
-            const dist = Math.sqrt(distSq);
-            const acc = (G * b.mass) / distSq;
-            pvx += (acc * dx) / dist;
-            pvy += (acc * dy) / dist;
-          }
-          px += pvx;
-          py += pvy;
-          ctx.lineTo(px, py);
-        }
-
-        ctx.setLineDash([5, 6]);
-        ctx.strokeStyle = "rgba(186, 230, 253, 0.55)";
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Velocity vector line
-        ctx.beginPath();
-        ctx.moveTo(dragStart.x, dragStart.y);
-        ctx.lineTo(dragCurrent.x, dragCurrent.y);
-        ctx.strokeStyle = previewColor;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Ghost body at launch point
-        ctx.beginPath();
-        ctx.arc(dragStart.x, dragStart.y, cfg.radius, 0, Math.PI * 2);
-        ctx.fillStyle = selectedType === "blackhole" ? "#000000" : previewColor;
-        ctx.globalAlpha = 0.8;
-        ctx.fill();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // --- Rendering ---
-      function draw(time) {
-        ctx.clearRect(0, 0, width, height);
-
-        // Background twinkling starfield
-        for (let i = 0; i < bgStars.length; i++) {
-          const st = bgStars[i];
-          const twinkle = st.baseAlpha + Math.sin(time * st.speed + st.phase) * 0.2;
-          ctx.fillStyle = `rgba(226, 232, 240, ${Math.max(0.05, twinkle)})`;
-          ctx.beginPath();
-          ctx.arc(st.x, st.y, st.size, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        ctx.save();
-        if (shakeIntensity > 0) {
-          const sx = (Math.random() - 0.5) * shakeIntensity;
-          const sy = (Math.random() - 0.5) * shakeIntensity;
-          ctx.translate(sx, sy);
-        }
-
-        // Shockwaves
-        for (let i = 0; i < shockwaves.length; i++) {
-          const w = shockwaves[i];
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
-          ctx.strokeStyle = w.color;
-          ctx.globalAlpha = Math.max(0, w.alpha);
-          ctx.lineWidth = 2.4;
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // Trails
+      function updateLabels() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
         for (let i = 0; i < bodies.length; i++) {
           const b = bodies[i];
-          const len = b.trail.length;
-          if (len < 2) continue;
-
-          for (let t = 1; t < len; t++) {
-            const p0 = b.trail[t - 1];
-            const p1 = b.trail[t];
-            const ratio = t / len;
-            ctx.beginPath();
-            ctx.moveTo(p0.x, p0.y);
-            ctx.lineTo(p1.x, p1.y);
-            ctx.strokeStyle = b.color;
-            ctx.globalAlpha = ratio * 0.42;
-            ctx.lineWidth = Math.max(1, b.radius * 0.36 * ratio);
-            ctx.stroke();
+          if (!sim.showLabels) {
+            b.labelEl.style.display = 'none';
+            continue;
           }
-        }
-        ctx.globalAlpha = 1;
-
-        // Bodies
-        for (let i = 0; i < bodies.length; i++) {
-          const b = bodies[i];
-
-          if (b.type === "blackhole") {
-            // Accretion glow
-            const glow = ctx.createRadialGradient(b.x, b.y, b.radius * 0.8, b.x, b.y, b.radius * 2.8);
-            glow.addColorStop(0, "rgba(192, 132, 252, 0.85)");
-            glow.addColorStop(0.4, "rgba(139, 92, 246, 0.28)");
-            glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-            ctx.fillStyle = glow;
-            ctx.beginPath();
-            ctx.arc(b.x, b.y, b.radius * 2.8, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Pitch-black event horizon
-            ctx.fillStyle = "#020205";
-            ctx.beginPath();
-            ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.strokeStyle = "rgba(233, 213, 255, 0.9)";
-            ctx.lineWidth = 1.6;
-            ctx.stroke();
-          } else if (b.type === "star") {
-            const corona = ctx.createRadialGradient(b.x, b.y, b.radius * 0.2, b.x, b.y, b.radius * 2.9);
-            corona.addColorStop(0, "#ffffff");
-            corona.addColorStop(0.28, b.color);
-            corona.addColorStop(0.65, "rgba(251, 191, 36, 0.2)");
-            corona.addColorStop(1, "rgba(0, 0, 0, 0)");
-            ctx.fillStyle = corona;
-            ctx.beginPath();
-            ctx.arc(b.x, b.y, b.radius * 2.9, 0, Math.PI * 2);
-            ctx.fill();
+          projVec.copy(b.pos);
+          projVec.y += b.radius * 1.15;
+          projVec.project(camera);
+          if (projVec.z > 1) {
+            b.labelEl.style.display = 'none';
           } else {
-            // Subtle halo
-            const halo = ctx.createRadialGradient(b.x, b.y, b.radius * 0.3, b.x, b.y, b.radius * 2.1);
-            halo.addColorStop(0, b.color);
-            halo.addColorStop(1, "rgba(0, 0, 0, 0)");
-            ctx.fillStyle = halo;
-            ctx.globalAlpha = 0.35;
-            ctx.beginPath();
-            ctx.arc(b.x, b.y, b.radius * 2.1, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.globalAlpha = 1;
-
-            // Core sphere
-            ctx.fillStyle = b.color;
-            ctx.beginPath();
-            ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Specular highlight
-            ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
-            ctx.beginPath();
-            ctx.arc(b.x - b.radius * 0.28, b.y - b.radius * 0.28, b.radius * 0.32, 0, Math.PI * 2);
-            ctx.fill();
+            const x = (projVec.x * 0.5 + 0.5) * w;
+            const y = (-projVec.y * 0.5 + 0.5) * h;
+            b.labelEl.style.display = 'block';
+            b.labelEl.style.left = `${x}px`;
+            b.labelEl.style.top = `${y}px`;
+            b.labelEl.classList.toggle('selected', b === selectedBody);
           }
         }
+      }
 
-        // Sparks
-        for (let i = 0; i < sparks.length; i++) {
-          const s = sparks[i];
-          ctx.fillStyle = s.color;
-          ctx.globalAlpha = Math.max(0, s.life);
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
-          ctx.fill();
+      function updateLiveFormulas() {
+        const b = selectedBody || bodies[0];
+        if (!b) return;
+        const primary = getPrimaryBody(b) || b;
+
+        // Newton
+        const dist = b === primary ? 0 : b.pos.distanceTo(primary.pos);
+        const force = dist > 0.1 ? (BASE_G * sim.G * b.mass * primary.mass) / (dist * dist) : 0;
+        document.getElementById('newtonBody').textContent = b.name;
+        document.getElementById('newtonDist').textContent = dist > 0 ? `${dist.toFixed(1)} AU-u` : 'Primary';
+        document.getElementById('newtonForce').textContent = `${force.toFixed(2)} N-u`;
+
+        // Einstein
+        const rs = (2 * BASE_G * sim.G * b.mass) / (sim.cScale * sim.cScale * 45);
+        const energy = b.mass * sim.cScale * sim.cScale * 90;
+        const ratio = Math.min(0.96, rs / Math.max(0.5, b.radius));
+        const dilation = 1 / Math.sqrt(Math.max(0.04, 1 - ratio));
+        document.getElementById('einRs').textContent = `${rs.toFixed(2)} u`;
+        document.getElementById('einEnergy').textContent = `${energy.toFixed(0)} PJ`;
+        document.getElementById('einTimeDilation').textContent =
+          `1 hr near ${b.name} = ${dilation.toFixed(3)} hrs in deep space`;
+
+        // Kepler
+        const speed = b.vel.length();
+        const period = dist > 0.5 && sim.G > 0.01
+          ? 2 * Math.PI * Math.sqrt(Math.pow(dist, 3) / (BASE_G * sim.G * primary.mass))
+          : 0;
+        document.getElementById('kepBody').textContent = b.name;
+        document.getElementById('kepRadius').textContent = dist > 0 ? `${dist.toFixed(1)} u` : 'Center';
+        document.getElementById('kepSpeed').textContent = `${(speed * 12).toFixed(1)} km/s`;
+        document.getElementById('kepPeriod').textContent = period > 0 ? `${period.toFixed(1)} s` : '--';
+
+        // Escape Velocity
+        const veSim = Math.sqrt((2 * BASE_G * sim.G * b.mass) / Math.max(0.5, b.radius));
+        document.getElementById('escWorld').textContent = b.name;
+        document.getElementById('escVe').textContent = `${(veSim * 12).toFixed(1)} km/s`;
+        document.getElementById('escCur').textContent = `${(speed * 12).toFixed(1)} km/s`;
+
+        // Roche Limit
+        const pMain = getPrimaryBody();
+        if (pMain) {
+          document.getElementById('rochePrimary').textContent = pMain.name;
+          document.getElementById('rocheDist').textContent = `${(pMain.radius * 2.44).toFixed(1)} u`;
         }
-        ctx.globalAlpha = 1;
-
-        drawTrajectoryPreview();
-        ctx.restore();
-
-        bodyCountEl.textContent = `Bodies: ${bodies.length}`;
       }
 
-      // --- Main Loop ---
-      let lastTime = performance.now();
-      function loop(now) {
-        const rawDt = (now - lastTime) / 16.666;
-        lastTime = now;
-        const dt = Math.min(rawDt, 2.2); // Prevent jump after switching tabs
-
-        if (!paused) {
-          updatePhysics(dt);
-        }
-        updateEffects();
-        draw(now);
-
-        requestAnimationFrame(loop);
+      function refreshBodyDropdown() {
+        const sel = document.getElementById('bodySelect');
+        sel.innerHTML = '';
+        bodies.forEach(b => {
+          const opt = document.createElement('option');
+          opt.value = b.id;
+          opt.textContent = b.name;
+          if (b === selectedBody) opt.selected = true;
+          sel.appendChild(opt);
+        });
       }
 
-      // --- Input Handling ---
-      function getPointerPos(e) {
-        const rect = canvas.getBoundingClientRect();
-        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      function updateInspectorUI() {
+        const b = selectedBody;
+        if (!b) return;
+        document.getElementById('inspName').textContent = b.name;
+        document.getElementById('inspType').textContent = b.type.toUpperCase();
+        document.getElementById('inspTemp').textContent = b.temp;
+        document.getElementById('inspSimMass').textContent = b.mass.toFixed(1);
+        document.getElementById('inspFact').textContent = b.fact;
+
+        // Live surface gravity scaled by G and modified mass/radius
+        const gLocal = b.realG * sim.G;
+        document.getElementById('inspGravity').textContent = gLocal > 9999 ? 'Extreme' : `${gLocal.toFixed(2)} m/s²`;
+        document.getElementById('inspEscape').textContent = `${(b.realEscape * Math.sqrt(Math.max(0, sim.G))).toFixed(1)} km/s`;
+
+        // You on This World (60 kg person)
+        const weightKg = (60 * (gLocal / 9.81));
+        const jumpM = gLocal > 0.05 ? (0.5 * (9.81 / gLocal)) : 999;
+        document.getElementById('inspYouWorld').textContent =
+          gLocal > 5000
+            ? 'Weight: Crushed instantly by extreme spacetime curvature!'
+            : gLocal < 0.05
+              ? 'Weight: 0 kg (Floating in Zero-G!) • Jump: Float into space!'
+              : `Weight: ${weightKg.toFixed(1)} kg • Max Jump: ${Math.min(99, jumpM).toFixed(2)} m`;
+
+        document.getElementById('modMassSlider').value = Math.min(3200, Math.round(b.mass));
+        document.getElementById('modMassVal').textContent = Math.round(b.mass);
+        document.getElementById('modRadiusSlider').value = Math.min(12, b.radius.toFixed(1));
+        document.getElementById('modRadiusVal').textContent = b.radius.toFixed(1);
       }
 
-      canvas.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0 && e.pointerType === "mouse") return;
-        dragging = true;
-        dragStart = getPointerPos(e);
-        dragCurrent = { ...dragStart };
-        previewColor = pickRandom(BODY_CONFIG[selectedType].palette);
-        canvas.setPointerCapture(e.pointerId);
+      // =========================================================================
+      // 13. POINTER & TOUCH CONTROLS (ORBIT, ZOOM, PAN, RAYCAST SELECT & SPAWN)
+      // =========================================================================
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      const orbitPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+      let isDragging = false;
+      let dragButton = 0;
+      let prevX = 0, prevY = 0;
+      let downX = 0, downY = 0;
+      let pinchStartDist = 0;
+
+      renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+      renderer.domElement.addEventListener('pointerdown', e => {
+        isDragging = true;
+        dragButton = e.button;
+        prevX = downX = e.clientX;
+        prevY = downY = e.clientY;
       });
 
-      canvas.addEventListener("pointermove", (e) => {
-        if (!dragging) return;
-        dragCurrent = getPointerPos(e);
+      window.addEventListener('pointermove', e => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+
+        if (dragButton === 2 || e.shiftKey) {
+          // Pan
+          camState.followBody = null;
+          const panScale = camState.radius * 0.0018;
+          const right = new THREE.Vector3(Math.cos(camState.theta), 0, -Math.sin(camState.theta));
+          const forward = new THREE.Vector3(Math.sin(camState.theta), 0, Math.cos(camState.theta));
+          camState.goalTarget.addScaledVector(right, -dx * panScale);
+          camState.goalTarget.addScaledVector(forward, -dy * panScale);
+        } else {
+          // Orbit
+          camState.goalTheta -= dx * 0.0065;
+          camState.goalPhi = Math.max(0.12, Math.min(Math.PI - 0.12, camState.goalPhi - dy * 0.0065));
+        }
       });
 
-      function finishDrag() {
-        if (!dragging) return;
-        dragging = false;
+      window.addEventListener('pointerup', e => {
+        if (!isDragging) return;
+        isDragging = false;
+        const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (moved < 6 && e.target === renderer.domElement) {
+          handleCanvasClick(e.clientX, e.clientY);
+        }
+      });
 
-        if (bodies.length >= MAX_BODIES) {
-          // Remove oldest lightest body to keep FPS smooth
-          const idx = bodies.findIndex((b) => b.type === "comet" || b.type === "planet");
-          bodies.splice(idx >= 0 ? idx : 0, 1);
+      renderer.domElement.addEventListener('wheel', e => {
+        e.preventDefault();
+        camState.goalRadius = Math.max(16, Math.min(520, camState.goalRadius * (1 + e.deltaY * 0.001)));
+      }, { passive: false });
+
+      // Touch pinch-to-zoom
+      renderer.domElement.addEventListener('touchstart', e => {
+        if (e.touches.length === 2) {
+          pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      renderer.domElement.addEventListener('touchmove', e => {
+        if (e.touches.length === 2 && pinchStartDist > 0) {
+          const d = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const ratio = pinchStartDist / Math.max(1, d);
+          camState.goalRadius = Math.max(16, Math.min(520, camState.goalRadius * (0.9 + ratio * 0.1)));
+          pinchStartDist = d;
+        }
+      }, { passive: true });
+
+      function handleCanvasClick(clientX, clientY) {
+        pointer.x = (clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        if (sim.spawnMode) {
+          const hit = new THREE.Vector3();
+          if (raycaster.ray.intersectPlane(orbitPlane, hit)) {
+            const type = document.getElementById('spawnType').value;
+            const speedMult = parseFloat(document.getElementById('spawnSpeed').value);
+            const primary = getPrimaryBody();
+            let vel = new THREE.Vector3();
+            if (primary) {
+              const rel = hit.clone().sub(primary.pos);
+              const r = Math.max(5, rel.length());
+              const vMag = getCircularSpeed(primary.mass, r) * speedMult;
+              vel.set(-rel.z, 0, rel.x).normalize().multiplyScalar(vMag).add(primary.vel);
+            }
+
+            const presets = {
+              comet:     { name: 'Comet', mass: 1.5, radius: 0.7, color: 0x67e8f9, tex: null, g: 0.1, esc: 0.3 },
+              planet:    { name: 'Exoplanet', mass: 12, radius: 1.7, color: 0x34d399, tex: 'mars', g: 9.2, esc: 10.5 },
+              giant:     { name: 'Gas Giant', mass: 85, radius: 3.4, color: 0xfb923c, tex: 'jupiter', g: 24.0, esc: 55.0 },
+              star:      { name: 'New Star', mass: 900, radius: 5.0, color: 0xfde047, tex: 'star', g: 260, esc: 600 },
+              blackhole: { name: 'Black Hole', mass: 2200, radius: 4.5, color: 0xc084fc, tex: null, g: 999999, esc: 299792 },
+              probe:     { name: 'Space Probe', mass: 0.2, radius: 0.6, color: 0x34d399, tex: null, g: 0.01, esc: 0.05 }
+            };
+            const cfg = presets[type] || presets.planet;
+            const nb = addBody({
+              name: `${cfg.name} #${bodyIdCounter}`,
+              type, mass: cfg.mass, radius: cfg.radius, color: cfg.color, textureKey: cfg.tex,
+              pos: hit, vel, realG: cfg.g, realEscape: cfg.esc, temp: 'Custom',
+              fact: `Launched into 3D orbit at ${speedMult.toFixed(1)}x circular orbital speed.`
+            });
+            selectedBody = nb;
+            AudioFX.launch();
+            refreshBodyDropdown();
+            updateInspectorUI();
+          }
+          return;
         }
 
-        const vx = (dragCurrent.x - dragStart.x) * LAUNCH_SCALE;
-        const vy = (dragCurrent.y - dragStart.y) * LAUNCH_SCALE;
-
-        bodies.push(createBody({
-          x: dragStart.x,
-          y: dragStart.y,
-          vx,
-          vy,
-          type: selectedType,
-          color: previewColor
-        }));
-
-        AudioFX.playLaunch(selectedType);
+        // Raycast to select existing celestial body
+        const meshes = bodies.map(b => b.mesh);
+        const hits = raycaster.intersectObjects(meshes, true);
+        if (hits.length > 0) {
+          let obj = hits[0].object;
+          while (obj.parent && obj.parent !== scene) obj = obj.parent;
+          const found = bodies.find(b => b.mesh === obj);
+          if (found) {
+            selectedBody = found;
+            refreshBodyDropdown();
+            updateInspectorUI();
+          }
+        }
       }
 
-      canvas.addEventListener("pointerup", finishDrag);
-      canvas.addEventListener("pointercancel", () => { dragging = false; });
+      // =========================================================================
+      // 14. UI EVENT LISTENERS & INTERACTIVE EXPERIMENTS
+      // =========================================================================
+      const leftDrawer = document.getElementById('leftDrawer');
+      const rightDrawer = document.getElementById('rightDrawer');
 
-      // Dock selection
-      document.querySelectorAll(".type-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll(".type-btn").forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-          selectedType = btn.dataset.type;
+      // Collapse drawers by default on small mobile screens for unobstructed 3D view
+      if (window.innerWidth < 768) {
+        leftDrawer.classList.add('collapsed');
+        rightDrawer.classList.add('collapsed');
+      }
+
+      document.getElementById('toggleLeftBtn').addEventListener('click', () => leftDrawer.classList.toggle('collapsed'));
+      document.getElementById('closeLeftBtn').addEventListener('click', () => leftDrawer.classList.add('collapsed'));
+      document.getElementById('toggleRightBtn').addEventListener('click', () => rightDrawer.classList.toggle('collapsed'));
+      document.getElementById('closeRightBtn').addEventListener('click', () => rightDrawer.classList.add('collapsed'));
+      document.getElementById('closeDiscoveryBtn').addEventListener('click', () => discoveryBanner.classList.add('hidden'));
+
+      // Scenario Preset Buttons
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => loadPreset(btn.dataset.preset));
+      });
+
+      // Pause / Resume
+      const btnPause = document.getElementById('btnPause');
+      btnPause.addEventListener('click', () => {
+        sim.paused = !sim.paused;
+        btnPause.textContent = sim.paused ? 'Play' : 'Pause';
+      });
+
+      // Sound Toggle
+      const btnSound = document.getElementById('btnSound');
+      btnSound.addEventListener('click', () => {
+        AudioFX.enabled = !AudioFX.enabled;
+        btnSound.textContent = AudioFX.enabled ? 'SFX: On' : 'SFX: Off';
+      });
+
+      // Supernova Button
+      document.getElementById('btnSupernova').addEventListener('click', triggerSupernova);
+
+      // Spawn Mode Toggle
+      const spawnBar = document.getElementById('spawnBar');
+      const btnSpawnMode = document.getElementById('btnSpawnMode');
+      btnSpawnMode.addEventListener('click', () => {
+        sim.spawnMode = !sim.spawnMode;
+        spawnBar.classList.toggle('hidden', !sim.spawnMode);
+        btnSpawnMode.classList.toggle('bg-emerald-500/40', sim.spawnMode);
+      });
+      document.getElementById('closeSpawnBtn').addEventListener('click', () => {
+        sim.spawnMode = false;
+        spawnBar.classList.add('hidden');
+        btnSpawnMode.classList.remove('bg-emerald-500/40');
+      });
+      document.getElementById('spawnSpeed').addEventListener('input', e => {
+        document.getElementById('spawnSpeedVal').textContent = `${parseFloat(e.target.value).toFixed(1)}x`;
+      });
+
+      // Formula Lab Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.querySelectorAll('.formula-pane').forEach(p => p.classList.add('hidden'));
+          document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
         });
       });
 
-      // Top buttons
-      document.getElementById("presetSolar").addEventListener("click", loadSolarSystem);
-      document.getElementById("presetBinary").addEventListener("click", loadBinaryStars);
-      document.getElementById("presetGalaxy").addEventListener("click", loadGalaxy);
-      document.getElementById("btnSupernova").addEventListener("click", triggerSupernova);
+      // Sync Gravity Sliders (both Newton tab & Right panel)
+      function syncForceSliders() {
+        document.getElementById('gravitySlider').value = sim.G;
+        document.getElementById('labGSlider').value = sim.G;
+        document.getElementById('gravityVal').textContent = `${sim.G.toFixed(2)}x`;
+        document.getElementById('labGVal').textContent = `${sim.G.toFixed(2)}x`;
 
-      btnPause.addEventListener("click", () => {
-        paused = !paused;
-        btnPause.textContent = paused ? "Resume" : "Pause";
-        statusTextEl.textContent = paused ? "Paused" : "Running";
+        document.getElementById('timeScaleSlider').value = sim.timeScale;
+        document.getElementById('timeScaleVal').textContent = `${sim.timeScale.toFixed(1)}x`;
+
+        document.getElementById('darkEnergySlider').value = sim.darkEnergy;
+        document.getElementById('darkEnergyVal').textContent = sim.darkEnergy.toFixed(2);
+
+        document.getElementById('dragSlider').value = sim.drag;
+        document.getElementById('dragVal').textContent = sim.drag.toFixed(2);
+      }
+
+      function setGravity(val, announce = false) {
+        sim.G = parseFloat(val);
+        syncForceSliders();
+        updateInspectorUI();
+        if (announce && sim.G === 0) {
+          showDiscovery('Newton’s First Law in Action (G = 0)!', 'Without gravity pulling inward, every planet immediately flies off in a straight tangent line at constant velocity — inertia rules the cosmos!');
+        } else if (announce && sim.G >= 2.5) {
+          showDiscovery('Hyper-Gravity Engaged!', 'Tripling the Gravitational Constant (G) dramatically deepens spacetime curvature, yanking planets into fast, chaotic elliptical orbits.');
+        }
+      }
+
+      document.getElementById('gravitySlider').addEventListener('input', e => setGravity(e.target.value, false));
+      document.getElementById('labGSlider').addEventListener('input', e => setGravity(e.target.value, false));
+      document.getElementById('expZeroG').addEventListener('click', () => setGravity(0, true));
+      document.getElementById('expHyperG').addEventListener('click', () => setGravity(3.0, true));
+
+      // Einstein Controls
+      document.getElementById('labCSlider').addEventListener('input', e => {
+        sim.cScale = parseFloat(e.target.value);
+        document.getElementById('labCVal').textContent = `${sim.cScale.toFixed(2)}c`;
+      });
+      document.getElementById('labGridDepthSlider').addEventListener('input', e => {
+        sim.gridDepth = parseFloat(e.target.value);
+        document.getElementById('labGridDepthVal').textContent = `${sim.gridDepth.toFixed(1)}x`;
+      });
+      document.getElementById('expCollapseBH').addEventListener('click', () => {
+        if (!selectedBody) return;
+        selectedBody.mass = Math.max(selectedBody.mass, BH_MASS_THRESHOLD + 200);
+        checkMassEvolution(selectedBody);
+        updateInspectorUI();
       });
 
-      btnSound.addEventListener("click", () => {
-        soundEnabled = !soundEnabled;
-        btnSound.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
+      // Kepler Experiment
+      document.getElementById('expDoubleMass').addEventListener('click', () => {
+        const p = getPrimaryBody();
+        if (!p) return;
+        p.mass = Math.min(3800, p.mass * 2);
+        checkMassEvolution(p);
+        updateInspectorUI();
+        showDiscovery('Kepler’s Third Law: Central Mass Doubled!', `Doubling ${p.name}’s mass strengthens its pull, shrinking orbital periods (T) and whipping every orbiting planet into faster, tighter ellipses.`);
       });
 
-      document.getElementById("btnClear").addEventListener("click", () => {
-        bodies = [];
-        sparks = [];
-        shockwaves = [];
+      // Escape Velocity Probe Launcher
+      document.querySelectorAll('.probe-launch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const world = selectedBody || getPrimaryBody();
+          if (!world) return;
+          const ratio = parseFloat(btn.dataset.ratio);
+          const launchR = world.radius + 3.2;
+          const ve = Math.sqrt((2 * BASE_G * Math.max(0.1, sim.G) * world.mass) / launchR);
+          const speed = ve * ratio;
+
+          const pos = world.pos.clone().add(new THREE.Vector3(launchR, 0.2, 0));
+          const vel = world.vel.clone().add(new THREE.Vector3(0, 0, speed));
+
+          addBody({
+            name: `Probe (${Math.round(ratio * 100)}% ve)`,
+            type: 'probe', mass: 0.15, radius: 0.55, color: 0x34d399,
+            pos, vel, maxTrail: 120, realG: 0, realEscape: 0, temp: 'Space',
+            fact: `Launched from ${world.name} at ${Math.round(ratio * 100)}% of escape velocity.`
+          });
+          AudioFX.launch();
+          refreshBodyDropdown();
+
+          const outcome = ratio < 0.65
+            ? 'Below orbital speed — gravity pulls it straight back down to crash!'
+            : ratio < 0.8
+              ? 'At ~71% of escape velocity (√1/2), it locks into a stable circular orbit!'
+              : ratio < 1.0
+                ? 'Fast enough to swing far out in a stretched elliptical orbit, yet still bound by gravity!'
+                : 'Above 100% Escape Velocity! Gravity can never pull it back — it escapes into deep space forever!';
+          showDiscovery(`Probe Launched at ${Math.round(ratio * 100)}% Escape Velocity`, outcome);
+        });
       });
 
-      // Keyboard shortcuts (Space = Pause, 1-5 = Mass type, S = Supernova, C = Clear)
-      window.addEventListener("keydown", (e) => {
-        if (e.code === "Space") {
-          e.preventDefault();
-          btnPause.click();
-        } else if (e.key === "s" || e.key === "S") {
-          triggerSupernova();
-        } else if (e.key === "c" || e.key === "C") {
-          document.getElementById("btnClear").click();
-        } else if (["1", "2", "3", "4", "5"].includes(e.key)) {
-          const types = ["comet", "planet", "giant", "star", "blackhole"];
-          const target = types[Number(e.key) - 1];
-          const btn = document.querySelector(`.type-btn[data-type="${target}"]`);
-          if (btn) btn.click();
+      // Roche Limit Controls
+      document.getElementById('toggleRocheRing').addEventListener('change', e => {
+        sim.showRoche = e.target.checked;
+      });
+      document.getElementById('expPushRoche').addEventListener('click', () => {
+        const primary = getPrimaryBody();
+        if (!selectedBody || !primary || selectedBody === primary) {
+          showDiscovery('Select an Orbiting Moon or Planet', 'Click a smaller planet or moon first, then push it inside the red Roche Limit ring!');
+          return;
+        }
+        const dir = selectedBody.pos.clone().sub(primary.pos).normalize();
+        selectedBody.pos.copy(primary.pos).addScaledVector(dir, primary.radius * 2.15);
+        shatterBodyIntoRing(selectedBody);
+      });
+
+      // Right Panel Universal Force Sliders
+      document.getElementById('timeScaleSlider').addEventListener('input', e => {
+        sim.timeScale = parseFloat(e.target.value);
+        document.getElementById('timeScaleVal').textContent = `${sim.timeScale.toFixed(1)}x`;
+      });
+      document.getElementById('darkEnergySlider').addEventListener('input', e => {
+        sim.darkEnergy = parseFloat(e.target.value);
+        document.getElementById('darkEnergyVal').textContent = sim.darkEnergy.toFixed(2);
+        if (sim.darkEnergy > 0.6) {
+          showDiscovery('Dark Energy (Λ) Accelerating Expansion!', 'Outward cosmological acceleration is now pushing celestial bodies apart faster and faster — just like the accelerating expansion of our real universe!');
+        }
+      });
+      document.getElementById('dragSlider').addEventListener('input', e => {
+        sim.drag = parseFloat(e.target.value);
+        document.getElementById('dragVal').textContent = sim.drag.toFixed(2);
+        if (sim.drag > 0.2) {
+          showDiscovery('Cosmic Dust Drag Active', 'Friction steals orbital kinetic energy, causing planets and moons to slowly spiral inward toward their star.');
         }
       });
 
-      window.addEventListener("resize", resize);
+      // Visual Toggles
+      document.getElementById('toggleGrid').addEventListener('change', e => { spacetimeGrid.visible = e.target.checked; });
+      document.getElementById('toggleTrails').addEventListener('change', e => {
+        sim.showTrails = e.target.checked;
+        bodies.forEach(b => { b.trailLine.visible = sim.showTrails; });
+      });
+      document.getElementById('toggleVectors').addEventListener('change', e => {
+        sim.showVectors = e.target.checked;
+        bodies.forEach(b => {
+          b.velArrow.visible = sim.showVectors;
+          b.forceArrow.visible = sim.showVectors;
+        });
+      });
+      document.getElementById('toggleLabels').addEventListener('change', e => { sim.showLabels = e.target.checked; });
 
-      // Start immediately with the Galaxy preset
-      resize();
-      loadGalaxy();
-      requestAnimationFrame(loop);
+      // Body Inspector Controls
+      document.getElementById('bodySelect').addEventListener('change', e => {
+        const id = Number(e.target.value);
+        const found = bodies.find(b => b.id === id);
+        if (found) {
+          selectedBody = found;
+          updateInspectorUI();
+        }
+      });
+
+      document.getElementById('btnFocusCam').addEventListener('click', () => {
+        if (!selectedBody) return;
+        camState.followBody = camState.followBody === selectedBody ? null : selectedBody;
+        if (camState.followBody) {
+          camState.goalRadius = Math.max(24, selectedBody.radius * 7);
+        }
+      });
+
+      document.getElementById('modMassSlider').addEventListener('input', e => {
+        if (!selectedBody) return;
+        const newMass = parseFloat(e.target.value);
+        const ratio = newMass / Math.max(0.1, selectedBody.mass);
+        selectedBody.mass = newMass;
+        selectedBody.realG = Math.min(999999, selectedBody.realG * ratio);
+        checkMassEvolution(selectedBody);
+        updateInspectorUI();
+      });
+
+      document.getElementById('modRadiusSlider').addEventListener('input', e => {
+        if (!selectedBody) return;
+        const newR = parseFloat(e.target.value);
+        const oldR = selectedBody.radius;
+        selectedBody.radius = newR;
+        selectedBody.realG = Math.min(999999, selectedBody.realG * Math.pow(oldR / newR, 2));
+        rebuildBodyMesh(selectedBody);
+        updateInspectorUI();
+      });
+
+      document.getElementById('btnVelBoost').addEventListener('click', () => {
+        if (selectedBody) selectedBody.vel.multiplyScalar(1.2);
+      });
+      document.getElementById('btnVelBrake').addEventListener('click', () => {
+        if (selectedBody) selectedBody.vel.multiplyScalar(0.8);
+      });
+      document.getElementById('btnCircularize').addEventListener('click', () => {
+        const primary = getPrimaryBody(selectedBody);
+        if (!selectedBody || !primary) return;
+        const rel = selectedBody.pos.clone().sub(primary.pos);
+        const r = Math.max(4, rel.length());
+        const vMag = getCircularSpeed(primary.mass, r);
+        selectedBody.vel.set(-rel.z, 0, rel.x).normalize().multiplyScalar(vMag).add(primary.vel);
+      });
+
+      document.getElementById('btnShatter').addEventListener('click', () => {
+        if (selectedBody) shatterBodyIntoRing(selectedBody);
+      });
+      document.getElementById('btnDeleteBody').addEventListener('click', () => {
+        if (selectedBody) removeBody(selectedBody);
+      });
+
+      // Resize Handler
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // =========================================================================
+      // 15. MAIN 60 FPS ANIMATION LOOP
+      // =========================================================================
+      let lastTime = performance.now();
+      let uiTick = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 16.666, 2.0);
+        lastTime = now;
+
+        if (!sim.paused) {
+          stepPhysics(dt);
+        }
+        updateFX();
+        updateSpacetimeGrid();
+        updateCamera();
+        updateLabels();
+
+        uiTick++;
+        if (uiTick % 8 === 0) {
+          updateLiveFormulas();
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        loadPreset('solar');
+        requestAnimationFrame(animate);
+      };
     })();
   </script>
 </body>
